@@ -179,7 +179,7 @@ def select_diverse(
     size: int,
 ) -> list[Candidate]:
     """Keep energy elites while preferring a distinct structure hash on ties."""
-    ordered = sorted(scored, key=lambda item: (item[1], item[0].genome.depth, item[0].candidate_id))
+    ordered = sorted(scored, key=lambda item: (item[1], item[0].genome.depth))
     selected: list[Candidate] = []
     seen: set[str] = set()
     for candidate, _ in ordered:

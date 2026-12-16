@@ -233,13 +233,13 @@ def run_search(
                         groups,
                         per_candidate_total,
                         stats=estimate.stats,
-                        variance_aware=method == "M2",
+                        variance_aware=method in {"M2", "A1"},
                     )
                     incumbent_allocation = allocate_shots(
                         groups,
                         per_candidate_total,
                         stats=incumbent_estimate.stats,
-                        variance_aware=method == "M2",
+                        variance_aware=method in {"M2", "A1"},
                     )
                     estimate = evaluator.evaluate(
                         candidate,
@@ -265,7 +265,7 @@ def run_search(
                             "round": round_index,
                             "candidate_id": candidate.candidate_id,
                             "incumbent_id": incumbent.candidate_id,
-                            "variance_aware": method == "M2",
+                            "variance_aware": method in {"M2", "A1"},
                             "candidate_allocation": child_allocation,
                             "incumbent_allocation": incumbent_allocation,
                             "candidate_interval": [estimate.lower, estimate.upper],

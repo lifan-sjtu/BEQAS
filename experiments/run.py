@@ -37,15 +37,11 @@ def _versions() -> dict[str, str]:
 
 
 def _plot_sampled(events: list[dict[str, object]], path: Path) -> None:
-    points = [event for event in events if event.get("type") == "candidate_evaluated"]
+    points = [event for event in events if event.get("type") == "selection_decision"]
     if not points:
         return
     xs = [int(event["spent"]) for event in points]
-    incumbent: list[float] = []
-    best = float("inf")
-    for event in points:
-        best = min(best, float(event["energy"]))
-        incumbent.append(best)
+    incumbent = [event["incumbent_energy"] for event in points]
     fig, axis = plt.subplots(figsize=(7, 4))
     axis.step(xs, incumbent, where="post")
     axis.set_xlabel("Cumulative actual shots")
@@ -57,7 +53,7 @@ def _plot_sampled(events: list[dict[str, object]], path: Path) -> None:
     plt.close(fig)
 
 
-def main() -> None:
+def main(defer=False) -> None:
     parser = argparse.ArgumentParser(description="Run a budget-aware QAS experiment")
     parser.add_argument("--config", required=True)
     parser.add_argument("--seed", type=int, required=True)
@@ -84,7 +80,10 @@ def main() -> None:
         with event_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(event, default=_json_default, ensure_ascii=False) + "\n")
 
+    import time
+    start = time.perf_counter()
     result = run_search(config, args.seed, event_sink=event_sink)
+    elapsed = time.perf_counter() - start
     with (output / "best_circuit.json").open("w", encoding="utf-8") as handle:
         json.dump(result.selected.to_dict(), handle, default=_json_default, ensure_ascii=False, indent=2)
     (output / "best_circuit.qasm").write_text(result.selected.genome.to_qasm(), encoding="utf-8")
@@ -110,11 +109,14 @@ def main() -> None:
         "termination_reason": result.termination_reason,
         "selected_candidate_id": result.selected.candidate_id,
         "offline_status": "pending",
+        "search_seconds": elapsed,
     }
     with (output / "metrics.json").open("w", encoding="utf-8") as handle:
         json.dump(metrics, handle, ensure_ascii=False, indent=2)
     _plot_sampled(captured, output / "convergence_sampled.png")
 
+    if defer:
+        return
     # Exact diagnostics run in a separate process after final selection is frozen.
     subprocess.run(
         [sys.executable, "-m", "experiments.offline", "--result", str(output)],
