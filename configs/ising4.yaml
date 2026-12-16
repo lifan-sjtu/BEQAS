@@ -1,0 +1,24 @@
+task:
+  type: ising
+  n_qubits: 4
+  field: 1.0
+backend:
+  device: cpu
+search:
+  method: M1
+  budget: 10000
+  final_fraction: 0.10
+  population_size: 8
+  initial_depth: [1, 3]
+  max_depth: 12
+  max_cnot: 8
+  fixed_layers: 2
+  initial_shots_per_group: 32
+  refinement_shots_per_group: 32
+  max_refinement_rounds: 2
+  spsa_shots_per_group: 32
+  spsa_steps: 1
+  spsa_a: 0.15
+  spsa_c: 0.10
+  max_iterations: 50
+
