@@ -26,6 +26,7 @@ def random_genome(
     initial_depth: tuple[int, int],
     max_depth: int,
     max_cnot: int,
+    space=None,
 ) -> Genome:
     target_depth = int(rng.integers(initial_depth[0], initial_depth[1] + 1))
     gates: list[GateSpec] = []
@@ -38,11 +39,11 @@ def random_genome(
             left = int(rng.integers(0, n_qubits - 1))
             control, target = (left, left + 1) if rng.random() < 0.5 else (left + 1, left)
             gates.append(GateSpec.cnot(control, target))
-    genome = Genome(n_qubits, tuple(gates))
+    genome = restrict(Genome(n_qubits, tuple(gates)), space, rng, set())
     # Random construction can overshoot logical depth; take the longest legal prefix.
     while genome.gates:
         try:
-            genome.validate(max_depth=max_depth, max_cnot=max_cnot)
+            genome.validate(max_depth=max_depth, max_cnot=max_cnot, adjacent_only=not space)
             break
         except ValidationError:
             genome = Genome(n_qubits, genome.gates[:-1])
@@ -69,6 +70,7 @@ def initialize_population(
     initial_depth: tuple[int, int],
     max_depth: int,
     max_cnot: int,
+    space=None,
 ) -> list[Candidate]:
     if size < 1:
         raise ValueError("population size must be positive")
@@ -81,7 +83,7 @@ def initialize_population(
                     rng,
                     initial_depth=initial_depth,
                     max_depth=max_depth,
-                    max_cnot=max_cnot,
+                    max_cnot=max_cnot, space=space,
                 ),
                 stage="initial-random",
             )
@@ -148,6 +150,7 @@ def mutate(
     *,
     max_depth: int,
     max_cnot: int,
+    space=None,
     inherit_parameters: bool = True,
     probabilities: Sequence[float] | None = None,
 ) -> Candidate:
@@ -158,7 +161,10 @@ def mutate(
         operation = str(rng.choice(MUTATION_OPERATORS, p=probabilities_array))
         try:
             genome = _apply_mutation(parent.genome, operation, rng)
-            genome.validate(max_depth=max_depth, max_cnot=max_cnot)
+            genome = restrict(genome, space, rng, {g.gate_id for g in parent.genome.gates})
+            if genome == parent.genome:
+                continue
+            genome.validate(max_depth=max_depth, max_cnot=max_cnot, adjacent_only=not space)
         except (ValueError, ValidationError):
             continue
         if not inherit_parameters:
@@ -195,4 +201,21 @@ def select_diverse(
             if len(selected) == size:
                 break
     return selected
+
+
+def restrict(genome, space, rng, inherited):
+    if not space:
+        return genome
+    gates = []
+    for gate in genome.gates:
+        if gate.gate_id not in inherited:
+            if gate.type == "cnot":
+                if not space["edges"]:
+                    continue
+                edges = space["edges"]
+                gate = replace(gate, qubits=tuple(edges[int(rng.integers(len(edges)))]))
+            elif not space["rz"]:
+                gate = replace(gate, type="ry")
+        gates.append(gate)
+    return Genome(genome.n_qubits, tuple(gates))
 

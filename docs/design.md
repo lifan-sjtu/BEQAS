@@ -31,7 +31,7 @@ Pauli 项以 q0 到 q(n-1) 的字符串表示。首版使用贪心 QWC 分组；
 | B2 | 单亲变异、精英/结构多样性、均匀 shots |
 | M1 | B2 + 区间重叠时成对追加均匀 shots |
 | M2 | M1 + 按组内 `sqrt(sample variance)` 分配新增 shots |
-| A1 | M1 + 子代不继承旋转参数 |
+| A1 | 正式实验采用 M2 + 子代不继承旋转参数，早期预检采用 M1 |
 
 区间能保守区分时记录 conservative acceptance/elimination；预算不足或轮数到达而区间仍重叠时，事件明确写为 heuristic point ranking，不声称统计显著。所有进入比较的候选都先完成配置的局部 SPSA 步；零参数线路会明确记录为零步冻结候选。
 

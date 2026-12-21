@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "n_qubits": 2,
+  "objective": {
+    "type": "state",
+    "target": "ghz"
+  }
+}

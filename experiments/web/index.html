@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BEQAS 量子线路工作台：在固定测量预算内搜索量子线路，并用独立复测报告结果。">
+  <meta name="theme-color" content="#0e6656">
+  <title>BEQAS · 量子线路工作台</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="BEQAS 首页">
+      <img src="/assets/favicon.svg" width="34" height="34" alt="">
+      <span class="brand-text">
+        <strong>BEQAS</strong>
+        <small>预算感知量子线路搜索</small>
+      </span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="#main" class="is-current">工作台</a>
+      <a href="#method">方法说明</a>
+      <a href="#run-log">运行记录</a>
+      <a href="/legacy">旧版档案</a>
+    </nav>
+    <div class="header-actions">
+      <label class="record-picker">
+        <span>查看记录</span>
+        <select id="history" aria-label="查看已完成的运行"></select>
+      </label>
+      <button type="button" class="button" id="agent">Agent 建模</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <section class="page-intro" aria-labelledby="page-title">
+    <div>
+      <h1 id="page-title">量子线路工作台</h1>
+      <p class="lede">在固定测量预算内搜索量子线路。搜索阶段只读取有限 shots；独立复测、精确诊断和经典最优值在线路冻结后才计算。</p>
+    </div>
+    <dl class="intro-facts">
+      <div><dt>搜索方法</dt><dd>M2 动态分配 + SPSA</dd></div>
+      <div><dt>可求解目标</dt><dd>Hamiltonian / 纯态 / 概率分布 / 图问题</dd></div>
+      <div><dt>运行方式</dt><dd>本地 CPU · DeepQuantum</dd></div>
+    </dl>
+  </section>
+
+  <div class="workspace">
+    <aside class="config-panel" aria-labelledby="config-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="config-title">任务配置</h2>
+        </div>
+        <span class="tag">本地求解</span>
+      </div>
+      <form id="form" novalidate>
+        <fieldset>
+          <legend>目标与样例</legend>
+          <label class="field">样例任务
+            <select id="preset">
+              <option value="">自定义配置</option>
+              <option value="maxcut6">图问题 · 六节点最大割</option>
+              <option value="pauli">Hamiltonian · −XX − ZZ 双组</option>
+              <option value="bell">目标态 · Bell Φ+</option>
+              <option value="distribution">目标分布 · 双峰分布</option>
+            </select>
+          </label>
+          <p id="summary" class="task-summary"></p>
+          <div class="button-row">
+            <button type="button" class="button" id="edit">编辑目标</button>
+            <label class="button file-button">导入 JSON
+              <input type="file" id="upload" accept=".json" hidden>
+            </label>
+            <a class="button button-quiet" id="save">导出</a>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>运行资源</legend>
+          <div class="field-grid">
+            <label class="field">初始态
+              <input id="initial" required autocomplete="off" spellcheck="false">
+            </label>
+            <label class="field">随机种子
+              <input id="seed" type="number" min="0" max="999999" required>
+            </label>
+            <label class="field">测量预算 · shots
+              <input id="budget" type="number" min="500" max="100000" required>
+            </label>
+            <label class="field">SPSA 步数
+              <input id="steps" type="number" min="1" max="3" required>
+            </label>
+            <label class="field">最大深度
+              <input id="depth" type="number" min="1" max="32" required>
+            </label>
+            <label class="field">双比特门上限
+              <input id="limit" type="number" min="0" max="64" required>
+            </label>
+          </div>
+          <p class="field-help">预算的 10% 保留给冻结后的独立复测。初态可填基态串、zero、plus、ghz、w 或空格分隔的复振幅；线路只统计变换门。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>可用门与硬件连接</legend>
+          <div id="gates" class="chip-grid" role="group" aria-label="可用门"></div>
+          <label class="field">拓扑
+            <select id="top">
+              <option>线形 · 双向</option>
+              <option>环形 · 双向</option>
+              <option>全连接</option>
+              <option>无连接</option>
+              <option disabled>自定义</option>
+            </select>
+          </label>
+          <details class="matrix-details">
+            <summary>编辑有向连接矩阵</summary>
+            <p class="field-help">行是起点，列是终点。点按单元格切换连接。</p>
+            <div id="matrix"></div>
+          </details>
+        </fieldset>
+
+        <div class="run-block">
+          <button type="submit" class="button button-primary" id="run">运行独立求解器</button>
+          <p class="run-note">M2 动态预算分配 + SPSA 参数优化<br>求解过程不调用 Agent，不读取理想答案。</p>
+          <progress id="progress" hidden></progress>
+          <p id="status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </aside>
+
+    <div class="results-column">
+      <section class="result-toolbar" aria-labelledby="heading">
+        <div>
+          <h2 id="heading">正在加载实验记录</h2>
+        </div>
+        <div class="button-row">
+          <button type="button" class="button" id="restore">复用这次配置</button>
+          <a class="button" id="download">下载完整 JSON</a>
+        </div>
+      </section>
+
+      <section id="stats" class="metric-strip" aria-label="关键指标"></section>
+
+      <section class="panel circuit-panel" aria-labelledby="circuit-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="circuit-title">冻结后的量子线路</h2>
+          </div>
+          <div class="panel-actions">
+            <span id="meta" class="meta"></span>
+            <a class="button" id="qasm">下载 QASM</a>
+          </div>
+        </div>
+        <div id="circuit" class="circuit-view"></div>
+        <p id="resources" class="resource-line"></p>
+      </section>
+
+      <div class="two-column">
+        <section class="panel" aria-labelledby="chart-title">
+          <div class="panel-head">
+            <h2 id="chart-title">搜索收敛</h2>
+            <span id="metric" class="meta"></span>
+          </div>
+          <div id="chart" class="chart"></div>
+          <p id="legend" class="panel-note"></p>
+        </section>
+        <section class="panel" aria-labelledby="budget-title">
+          <h2 id="budget-title">测量预算账本</h2>
+          <div id="bars" class="budget-bar" role="img" aria-label="预算分配比例"></div>
+          <div id="cost" class="budget-list"></div>
+          <p id="used" class="panel-note"></p>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="answer-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="answer-title">独立复测与解码</h2>
+          </div>
+          <span class="tag tag-muted">仅冻结后计算</span>
+        </div>
+        <p id="answer" class="answer"></p>
+        <div id="plot" class="plot-grid">
+          <div id="graph"></div>
+          <div id="histogram" class="histogram"></div>
+        </div>
+        <details open class="detail-block">
+          <summary>测量组与 M2 动态分配</summary>
+          <div id="groups"></div>
+        </details>
+      </section>
+
+      <div class="two-column table-split">
+        <section class="panel" aria-labelledby="spsa-title">
+          <h2 id="spsa-title">SPSA 扰动信号</h2>
+          <div id="spsa"></div>
+          <p class="panel-note">每步用正、负两次扰动评价估计梯度。得分差 <code>score+ − score−</code> 用于更新线路中的旋转角；线路没有旋转门时自动跳过。</p>
+        </section>
+        <section class="panel" aria-labelledby="events-title">
+          <h2 id="events-title">最近搜索事件</h2>
+          <div id="events" class="table-scroll"></div>
+          <p class="panel-note">区间重叠时，优先给置信区间更宽的候选追加测量。每次事件都记录该组分配到的 shots。</p>
+        </section>
+      </div>
+
+      <section class="panel" id="method" aria-labelledby="method-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="method-title">如何阅读这份结果</h2>
+          </div>
+        </div>
+        <div class="method-grid">
+          <article>
+            <h3>有限采样</h3>
+            <p>搜索只使用测量直方图。得分上界由 Hoeffding 区间组成，用于判断候选之间是否已经可以区分。</p>
+          </article>
+          <article>
+            <h3>M2 动态分配</h3>
+            <p>多测量组按组内样本标准差分配追加 shots；区间仍重叠时继续复评，最后用 10% 预留预算做独立确认。</p>
+          </article>
+          <article>
+            <h3>SPSA 参数优化</h3>
+            <p>每个候选在筛选前先做固定步数的旋转角优化。正、负扰动共用同一预算模型，每次评价都记入账本。</p>
+          </article>
+          <article>
+            <h3>冻结后诊断</h3>
+            <p>目标态报告投影保真度，分布报告 1 − 总变差距离，Hamiltonian 报告精确本征值与距离，图问题枚举经典最优。</p>
+          </article>
+        </div>
+        <details class="detail-block">
+          <summary>本次任务、资源及线路源码</summary>
+          <pre id="code" class="code-block"></pre>
+        </details>
+        <p class="panel-note">q0 位于线路最左侧。目标态采用模拟投影，不计硬件投影制备开销。详细契约见仓库 <code>docs/unified.md</code>。</p>
+      </section>
+
+      <section class="panel" id="run-log" aria-labelledby="run-log-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="run-log-title">运行记录</h2>
+          </div>
+          <span id="run-count" class="meta"></span>
+        </div>
+        <div id="history-table" class="table-scroll"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <p>BEQAS · 本地科研工作台 · 结果与账本保存在 <code>results/tasks/</code></p>
+</footer>
+
+<dialog id="editor" class="editor-dialog" aria-labelledby="editor-title">
+  <div class="dialog-head">
+    <h2 id="editor-title">编辑量子目标</h2>
+    <button type="button" class="button button-quiet" id="close">关闭</button>
+  </div>
+
+  <details id="agentBox" class="agent-box">
+    <summary>Agent 建模：从自然语言题目生成任务</summary>
+    <label class="field">服务
+      <select id="provider">
+        <option value="codex">Codex CLI</option>
+        <option value="custom">自定义 Chat Completions</option>
+      </select>
+    </label>
+    <div id="credentials" hidden>
+      <label class="field">API Base URL<input id="base" placeholder="https://…/v1" autocomplete="off"></label>
+      <label class="field">API Key<input id="key" type="password" placeholder="提交后清空" autocomplete="off"></label>
+      <label class="field">模型名<input id="model" placeholder="模型名" autocomplete="off"></label>
+    </div>
+    <label class="field">题目
+      <textarea id="problem" rows="4" aria-label="题目">求六节点无向图最大割，边 (0,1),(0,2),(0,3),(1,3),(2,3),(2,4),(3,4),(3,5),(4,5)，边权均为 1。</textarea>
+    </label>
+    <button type="button" class="button button-primary" id="ask">发送题目给所选模型</button>
+    <p id="reason" class="panel-note" role="status"></p>
+  </details>
+
+  <label class="field">目标类型
+    <select id="kind">
+      <option value="graph">图问题 / 对角 Ising JSON</option>
+      <option value="hamiltonian">Hamiltonian</option>
+      <option value="state">目标态</option>
+      <option value="distribution">概率分布</option>
+    </select>
+  </label>
+  <div id="params">
+    <div class="field-grid">
+      <label class="field">比特数<input id="n" type="number" min="2" max="8"></label>
+      <label class="field" id="direction">优化方向
+        <select id="dir"><option>min</option><option>max</option></select>
+      </label>
+    </div>
+    <label class="field" id="constant">常数偏移<input id="offset" type="number" step="any"></label>
+    <p id="help" class="field-help"></p>
+    <label class="field">目标参数
+      <textarea id="values" rows="6" aria-label="目标参数"></textarea>
+    </label>
+  </div>
+  <label class="field" id="jsonLabel">任务 JSON
+    <textarea id="json" rows="12" aria-label="任务 JSON" spellcheck="false"></textarea>
+  </label>
+  <p id="notice" class="form-notice" role="alert"></p>
+  <button type="button" class="button button-primary" id="apply">校验并使用此任务</button>
+</dialog>
+</body>
+</html>

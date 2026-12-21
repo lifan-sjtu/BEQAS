@@ -10,6 +10,44 @@ from beqas.circuits import Candidate
 from .evaluator import Evaluator
 
 
+def spsa_learning_rates(
+    step: int,
+    *,
+    a: float = 0.15,
+    c: float = 0.1,
+    alpha: float = 0.602,
+    gamma: float = 0.101,
+    offset: int = 10,
+) -> tuple[float, float]:
+    """Return the SPSA gain pair for one global step.
+
+    ``offset`` keeps the gain finite for one-based steps.  The standalone
+    solver uses zero offset with a smaller gain so a short SPSA budget moves
+    parameters without jumping across the Bloch sphere.
+    """
+    if step < 1:
+        raise ValueError("SPSA step must be positive")
+    return a / ((step + offset) ** alpha), c / (step ** gamma)
+
+
+def spsa_update(
+    theta,
+    difference: float,
+    delta,
+    *,
+    a_k: float,
+    c_k: float,
+    maximize: bool = False,
+    wrap: bool = True,
+):
+    """Apply one simultaneous-perturbation estimate to a parameter vector."""
+    gradient = difference / (2.0 * c_k) * delta
+    updated = theta + (a_k if maximize else -a_k) * gradient
+    if wrap:
+        updated = (updated + math.pi) % (2 * math.pi) - math.pi
+    return updated, gradient
+
+
 @dataclass(frozen=True, slots=True)
 class SPSAStep:
     step: int
@@ -43,8 +81,9 @@ def optimize_spsa(
         if not evaluator.ledger.can_reserve(full_step_cost, "search"):
             break
         global_step = candidate.optimization_steps + local_step + 1
-        a_k = a / ((global_step + 10) ** alpha)
-        c_k = c / (global_step**gamma)
+        a_k, c_k = spsa_learning_rates(
+            global_step, a=a, c=c, alpha=alpha, gamma=gamma, offset=10
+        )
         delta = rng.choice(np.array([-1.0, 1.0]), size=theta.size)
         plus = candidate.with_theta(theta + c_k * delta, stage="spsa-plus")
         minus = candidate.with_theta(theta - c_k * delta, stage="spsa-minus")
@@ -62,9 +101,15 @@ def optimize_spsa(
             rng=rng,
             use_cache=False,
         )
-        gradient = (plus_estimate.energy - minus_estimate.energy) / (2.0 * c_k) * delta
-        theta = theta - a_k * gradient
-        theta = (theta + math.pi) % (2 * math.pi) - math.pi
+        difference = plus_estimate.energy - minus_estimate.energy
+        if evaluator.event_sink:
+            evaluator.event_sink(dict(type="spsa_signal", candidate_id=candidate.candidate_id,
+                                      step=global_step, difference=difference, c=c_k,
+                                      se=math.hypot(plus_estimate.standard_error, minus_estimate.standard_error),
+                                      spent=evaluator.ledger.spent))
+        theta, gradient = spsa_update(
+            theta, difference, delta, a_k=a_k, c_k=c_k, maximize=False
+        )
         records.append(
             SPSAStep(
                 step=global_step,

@@ -1,12 +1,25 @@
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
 .coverage
 htmlcov/
+.ruff_cache/
+.mypy_cache/
 .venv/
+env/
 build/
 dist/
+
+# Local runs and credentials
+.env
+.env.*
 results/*
 !results/.gitkeep
 
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -15,7 +15,6 @@ from beqas.quantum import (
     Evaluator,
     allocate_shots,
     group_qwc,
-    ising_hamiltonian,
     optimize_spsa,
 )
 
@@ -55,7 +54,9 @@ def run_search(
         if event_sink:
             event_sink(enriched)
 
-    hamiltonian = ising_hamiltonian(n_qubits, float(task.get("field", 1.0)))
+    from beqas.quantum.hamiltonian import from_task
+    hamiltonian = from_task(task)
+    space = search.get("space")
     groups = group_qwc(hamiltonian)
     budget = int(search["budget"])
     reserved_final = max(len(groups), int(round(budget * float(search.get("final_fraction", 0.1)))))
@@ -87,6 +88,7 @@ def run_search(
             population_size,
             n_qubits,
             rng,
+            space=space,
             initial_depth=(initial_depth[0], initial_depth[1]),
             max_depth=max_depth,
             max_cnot=max_cnot,
@@ -154,6 +156,7 @@ def run_search(
                 random_genome(
                     n_qubits,
                     rng,
+                    space=space,
                     initial_depth=(initial_depth[0], initial_depth[1]),
                     max_depth=max_depth,
                     max_cnot=max_cnot,
@@ -168,6 +171,7 @@ def run_search(
                 rng,
                 max_depth=max_depth,
                 max_cnot=max_cnot,
+                space=space,
                 inherit_parameters=method != "A1",
             )
             operation = str(candidate.metadata.get("mutation", "mutation"))

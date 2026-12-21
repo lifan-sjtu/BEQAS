@@ -109,3 +109,26 @@ def ising_hamiltonian(n_qubits: int, field: float = 1.0) -> Hamiltonian:
         terms.append(PauliTerm(-float(field), "".join(pauli)))
     return Hamiltonian(n_qubits, tuple(terms))
 
+
+def from_task(task):
+    n = int(task["n_qubits"])
+    kind = task["type"]
+    if kind == "ising":
+        return ising_hamiltonian(n, float(task.get("field", 1)))
+    if kind == "ghz":
+        # The unique simultaneous +1 eigenstate of X^n and all neighboring ZZ.
+        terms = [PauliTerm(-1, "X"*n)]
+        terms.extend(PauliTerm(-1, "I"*q+"ZZ"+"I"*(n-q-2)) for q in range(n-1))
+        return Hamiltonian(n, tuple(terms))
+    if kind == "pauli":
+        terms = {}
+        for line in task["pauli"].splitlines():
+            if line.strip():
+                weight, word = line.upper().split()
+                terms[word] = terms.get(word, 0) + float(weight)
+        h = Hamiltonian(n, tuple(PauliTerm(w, p) for p, w in terms.items() if w))
+        if not group_qwc(h):
+            raise ValueError("empty Hamiltonian")
+        return h
+    raise ValueError("unknown task")
+

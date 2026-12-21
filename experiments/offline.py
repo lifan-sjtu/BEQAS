@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 
 from beqas.analysis.exact import exact_circuit_energy, exact_ground_energy
 from beqas.circuits import Candidate, Genome
-from beqas.quantum.hamiltonian import ising_hamiltonian
+from beqas.quantum.hamiltonian import from_task
 
 
 def main() -> None:
@@ -21,7 +21,7 @@ def main() -> None:
         candidate = Candidate.from_dict(json.load(handle))
     with (args.result / "metrics.json").open(encoding="utf-8") as handle:
         metrics = json.load(handle)
-    hamiltonian = ising_hamiltonian(int(config["task"]["n_qubits"]), float(config["task"].get("field", 1.0)))
+    hamiltonian = from_task(config["task"])
     circuit_energy = exact_circuit_energy(candidate.genome, hamiltonian)
     ground_energy = exact_ground_energy(hamiltonian)
     metrics.update(

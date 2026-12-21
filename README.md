@@ -1,6 +1,23 @@
 # BEQAS
 
-面向有限量子计算预算的自演化量子线路搜索（Budget-aware Evolutionary Quantum Architecture Search）。项目以 DeepQuantum 为唯一必需量子框架，所有搜索决策只使用有限 shots 采样；精确状态向量只在隔离的离线评价进程中使用。
+## 统一量子线路工作台
+
+![BEQAS 工作台](docs/workbench.png)
+
+在项目根目录激活 deqas，运行 `python -m experiments.studio`，访问 [本地工作台](http://127.0.0.1:8765/tasks)。选择样例或编辑目标，指定输入态、门集、硬件连边、深度、双比特门上限、预算和 SPSA 步数。结果区显示实际运行的配置。QASM 只表示线路变换，输入态和测量设置见 JSON。
+
+Agent 可选。仅点击建模时，题目才发给本机登录的 Codex CLI 或用户选择的 Chat Completions 服务。请核对原题与模型，特别是图边是否遗漏。独立求解器不需要模型凭据。只在本机使用该开发服务。
+
+### 离线复现
+
+```powershell
+python -m experiments.solve_task configs/maxcut6.task.json configs/resources6.json results/tasks/replay01
+python -m experiments.solve_task configs/pauli.task.json configs/resources2.json results/tasks/replay02
+python -m experiments.solve_task configs/bell.task.json configs/resources2.json results/tasks/replay03
+python -m experiments.solve_task configs/distribution.task.json configs/resources2.json results/tasks/replay04
+```
+
+输出目录须为新目录。每次保存 task.json、resources.json、design.json、design.qasm、budget.csv。详见[统一引擎说明与实验记录](docs/unified.md)。早期 120 次 Ising 实验和下方基线 CLI 仍按原冻结协议运行，不用于证明新版性能。
 
 ## 环境
 
@@ -12,7 +29,7 @@ python -m pip install -e .
 pytest
 ```
 
-本项目已经按上述方式创建 `deqas` 环境。若 PowerShell 尚未初始化 Conda，也可用 `conda run -n deqas <命令>`。
+若 PowerShell 尚未初始化 Conda，也可用 `conda run -n deqas <命令>`。
 
 ## 快速运行
 
@@ -42,6 +59,8 @@ conda run -n deqas python -m experiments.summarize --root results
 - P0：变长线路编码、合法性/深度/CNOT 约束、DeepQuantum 有限 shots 后端、QWC 分组、组内协方差统计、统一幂等预算账本、缓存隔离与独立精确诊断。
 - P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、均匀预算演化（B2）、SPSA 与稳定 gate ID 参数继承。
 - P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）。
+- 统一求解器：同一 `Objective` 接口支持 Hamiltonian、目标量子态和目标概率分布；M2 动态预算与 SPSA 参数优化直接集成在 `experiments.solve_task`，无需模型 Agent。
+- 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史；界面设计参考见 `skills/ui/`。
 - 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计。
 
 M3 自适应变异、H2、噪声和真实硬件属于任务书中的可选扩展，本版未把它们标为已完成。

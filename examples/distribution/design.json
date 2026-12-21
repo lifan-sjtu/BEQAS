@@ -1,0 +1,1218 @@
+{
+  "config": {
+    "initial": "00",
+    "gates": [
+      "h",
+      "cx",
+      "ry",
+      "rz"
+    ],
+    "edges": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        0
+      ]
+    ],
+    "budget": 3000,
+    "steps": 1,
+    "depth": 8,
+    "limit": 4,
+    "seed": 42,
+    "n": 2,
+    "kind": "distribution",
+    "graph": "",
+    "task": {
+      "version": 2,
+      "n_qubits": 2,
+      "objective": {
+        "type": "distribution",
+        "target": [
+          0.5,
+          0,
+          0,
+          0.5
+        ]
+      }
+    }
+  },
+  "gates": [
+    [
+      "h",
+      0,
+      null
+    ],
+    [
+      "cx",
+      0,
+      1
+    ]
+  ],
+  "depth": 2,
+  "two": 1,
+  "spent": 2988,
+  "final": 300,
+  "events": [
+    {
+      "stream": 1,
+      "purpose": "initial",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.47414957731735785,
+      "spent": 32
+    },
+    {
+      "stream": 2,
+      "purpose": "initial",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.4375,
+      "radius": 0.4964661832015625,
+      "spent": 64
+    },
+    {
+      "stream": 3,
+      "purpose": "initial",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.3125,
+      "radius": 0.5090672408347521,
+      "spent": 96
+    },
+    {
+      "stream": 4,
+      "purpose": "initial",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.9375,
+      "radius": 0.5178219003240647,
+      "spent": 128
+    },
+    {
+      "stream": 5,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.524511922108349,
+      "spent": 160,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.09375,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.2604166666666667
+    },
+    {
+      "stream": 6,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.40625,
+      "radius": 0.5299153753983797,
+      "spent": 192,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.09375,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.2604166666666667
+    },
+    {
+      "stream": 7,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.534441309994098,
+      "spent": 224,
+      "decision": "ranking"
+    },
+    {
+      "stream": 7,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.484375,
+      "radius": 0.3919747206266661,
+      "spent": 256
+    },
+    {
+      "stream": 4,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.96875,
+      "radius": 0.3806575691141081,
+      "spent": 288
+    },
+    {
+      "stream": 8,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5383310968611454,
+      "spent": 320,
+      "decision": "ranking"
+    },
+    {
+      "stream": 8,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.3946271780049001,
+      "spent": 352
+    },
+    {
+      "stream": 8,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.328700473515835,
+      "spent": 384
+    },
+    {
+      "stream": 9,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5417389497829983,
+      "spent": 416,
+      "decision": "ranking"
+    },
+    {
+      "stream": 9,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.39695209982092566,
+      "spent": 448
+    },
+    {
+      "stream": 9,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.3305615039761206,
+      "spent": 480
+    },
+    {
+      "stream": 10,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.96875,
+      "radius": 0.5447693143214778,
+      "spent": 512,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0625,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.1736111111111111
+    },
+    {
+      "stream": 11,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.90625,
+      "radius": 0.5474961634068116,
+      "spent": 544,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0625,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.1736111111111111
+    },
+    {
+      "stream": 12,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.9375,
+      "radius": 0.5499737761712863,
+      "spent": 576,
+      "decision": "ranking"
+    },
+    {
+      "stream": 12,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.859375,
+      "radius": 0.4025742191625057,
+      "spent": 608
+    },
+    {
+      "stream": 12,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.9270833333333333,
+      "radius": 0.33506357033503487,
+      "spent": 640
+    },
+    {
+      "stream": 13,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5522431430908872,
+      "spent": 672,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 14,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5543359660176362,
+      "spent": 704,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 15,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.55627726041487,
+      "spent": 736,
+      "decision": "ranking"
+    },
+    {
+      "stream": 15,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.4068815797300066,
+      "spent": 768
+    },
+    {
+      "stream": 15,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.3385144135166436,
+      "spent": 800
+    },
+    {
+      "stream": 16,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5580871072155513,
+      "spent": 832,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 17,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5597818670446425,
+      "spent": 864,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 18,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5613750431792317,
+      "spent": 896,
+      "decision": "ranking"
+    },
+    {
+      "stream": 18,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.4103673893579889,
+      "spent": 928
+    },
+    {
+      "stream": 18,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.3413080588585443,
+      "spent": 960
+    },
+    {
+      "stream": 19,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5628779084039276,
+      "spent": 992,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 20,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5642999691819869,
+      "spent": 1024,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 21,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.565649315255562,
+      "spent": 1056,
+      "decision": "ranking"
+    },
+    {
+      "stream": 21,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.41329166289775576,
+      "spent": 1088
+    },
+    {
+      "stream": 21,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.3436523349112998,
+      "spent": 1120
+    },
+    {
+      "stream": 22,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.53125,
+      "radius": 0.5669328869784116,
+      "spent": 1152,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 23,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.53125,
+      "radius": 0.568156682542778,
+      "spent": 1184,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 24,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.59375,
+      "radius": 0.5693259206013743,
+      "spent": 1216,
+      "decision": "ranking"
+    },
+    {
+      "stream": 24,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.609375,
+      "radius": 0.4158081608513117,
+      "spent": 1248
+    },
+    {
+      "stream": 24,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5833333333333333,
+      "radius": 0.34567018861407994,
+      "spent": 1280
+    },
+    {
+      "stream": 25,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5625,
+      "radius": 0.5704451693172276,
+      "spent": 1312,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 26,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5625,
+      "radius": 0.5715184498189017,
+      "spent": 1344,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 27,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.59375,
+      "radius": 0.5725493199130223,
+      "spent": 1376,
+      "decision": "ranking"
+    },
+    {
+      "stream": 27,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.515625,
+      "radius": 0.41801529465162074,
+      "spent": 1408
+    },
+    {
+      "stream": 27,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5104166666666666,
+      "radius": 0.34744033432794513,
+      "spent": 1440
+    },
+    {
+      "stream": 28,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5735409424035953,
+      "spent": 1472,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 29,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5744961412901799,
+      "spent": 1504,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 30,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5754174483339651,
+      "spent": 1536,
+      "decision": "ranking"
+    },
+    {
+      "stream": 30,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.41997981453855,
+      "spent": 1568
+    },
+    {
+      "stream": 30,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.34901617625741926,
+      "spent": 1600
+    },
+    {
+      "stream": 31,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.53125,
+      "radius": 0.5763071419047224,
+      "spent": 1632,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.09375,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.3682847818679935
+    },
+    {
+      "stream": 32,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.4375,
+      "radius": 0.5771672795929448,
+      "spent": 1664,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.09375,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.3682847818679935
+    },
+    {
+      "stream": 33,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5779997257491188,
+      "spent": 1696,
+      "decision": "ranking"
+    },
+    {
+      "stream": 33,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.4217490559316967,
+      "spent": 1728
+    },
+    {
+      "stream": 33,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.45833333333333337,
+      "radius": 0.35043559417147063,
+      "spent": 1760
+    },
+    {
+      "stream": 34,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5788061748672729,
+      "spent": 1792,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 35,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.579588171542323,
+      "spent": 1824,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 36,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5803471275857084,
+      "spent": 1856,
+      "decision": "ranking"
+    },
+    {
+      "stream": 36,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.4233577906980577,
+      "spent": 1888
+    },
+    {
+      "stream": 36,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.35172641949762645,
+      "spent": 1920
+    },
+    {
+      "stream": 37,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.96875,
+      "radius": 0.5810843367708005,
+      "spent": 1952,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.09375,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.2604166666666667
+    },
+    {
+      "stream": 38,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.875,
+      "radius": 0.5818009875908416,
+      "spent": 1984,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.09375,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.2604166666666667
+    },
+    {
+      "stream": 39,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.9375,
+      "radius": 0.582498174342015,
+      "spent": 2016,
+      "decision": "ranking"
+    },
+    {
+      "stream": 39,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 1.0,
+      "radius": 0.42483230368245234,
+      "spent": 2048
+    },
+    {
+      "stream": 39,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.9583333333333333,
+      "radius": 0.35290969436607006,
+      "spent": 2080
+    },
+    {
+      "stream": 40,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.583176906788403,
+      "spent": 2112,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 41,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5838381186208543,
+      "spent": 2144,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.0
+    },
+    {
+      "stream": 42,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5844826748857355,
+      "spent": 2176,
+      "decision": "ranking"
+    },
+    {
+      "stream": 42,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.42619294142095,
+      "spent": 2208
+    },
+    {
+      "stream": 42,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.35400170962979954,
+      "spent": 2240
+    },
+    {
+      "stream": 43,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5851113785303212,
+      "spent": 2272,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.03125,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.08680555555555555
+    },
+    {
+      "stream": 44,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.46875,
+      "radius": 0.5857249761877794,
+      "spent": 2304,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.03125,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.08680555555555555
+    },
+    {
+      "stream": 45,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.375,
+      "radius": 0.5863241633052074,
+      "spent": 2336,
+      "decision": "ranking"
+    },
+    {
+      "stream": 45,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.515625,
+      "radius": 0.42745577190397716,
+      "spent": 2368
+    },
+    {
+      "stream": 45,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5520833333333334,
+      "radius": 0.3550153322963343,
+      "spent": 2400
+    },
+    {
+      "stream": 46,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.625,
+      "radius": 0.5869095887021384,
+      "spent": 2432,
+      "decision": "ranking"
+    },
+    {
+      "stream": 46,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.515625,
+      "radius": 0.42785728619658425,
+      "spent": 2464
+    },
+    {
+      "stream": 46,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.53125,
+      "radius": 0.3553376325559452,
+      "spent": 2496
+    },
+    {
+      "stream": 47,
+      "purpose": "spsa+",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.5874818586336674,
+      "spent": 2528,
+      "spsa_step": 1,
+      "spsa_role": "plus",
+      "spsa_difference": 0.0625,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.1736111111111111
+    },
+    {
+      "stream": 48,
+      "purpose": "spsa-",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.4375,
+      "radius": 0.5880415404213385,
+      "spent": 2560,
+      "spsa_step": 1,
+      "spsa_role": "minus",
+      "spsa_difference": 0.0625,
+      "spsa_gain": 0.09,
+      "spsa_perturbation": 0.18,
+      "gradient_norm": 0.1736111111111111
+    },
+    {
+      "stream": 49,
+      "purpose": "screen",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5,
+      "radius": 0.588589165705746,
+      "spent": 2592,
+      "decision": "ranking"
+    },
+    {
+      "stream": 49,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.53125,
+      "radius": 0.4290093561792589,
+      "spent": 2624
+    },
+    {
+      "stream": 49,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.5104166666666667,
+      "radius": 0.3562624687909484,
+      "spent": 2656
+    },
+    {
+      "stream": 4,
+      "purpose": "refine",
+      "allocation": {
+        "g0": 32
+      },
+      "score": 0.9583333333333333,
+      "radius": 0.31752750771972715,
+      "spent": 2688
+    },
+    {
+      "stream": 50,
+      "purpose": "final",
+      "allocation": {
+        "g0": 300
+      },
+      "score": 0.98,
+      "radius": 0.21090471680146583,
+      "spent": 2988
+    }
+  ],
+  "costs": {
+    "initial": 128,
+    "spsa+": 448,
+    "spsa-": 448,
+    "screen": 544,
+    "refine": 1120,
+    "final": 300
+  },
+  "trace": [
+    [
+      32,
+      0.5
+    ],
+    [
+      64,
+      0.5
+    ],
+    [
+      96,
+      0.5
+    ],
+    [
+      128,
+      0.9375
+    ],
+    [
+      288,
+      0.96875
+    ],
+    [
+      384,
+      0.96875
+    ],
+    [
+      480,
+      0.96875
+    ],
+    [
+      640,
+      0.96875
+    ],
+    [
+      800,
+      0.96875
+    ],
+    [
+      960,
+      0.96875
+    ],
+    [
+      1120,
+      0.96875
+    ],
+    [
+      1280,
+      0.96875
+    ],
+    [
+      1440,
+      0.96875
+    ],
+    [
+      1600,
+      0.96875
+    ],
+    [
+      1760,
+      0.96875
+    ],
+    [
+      1920,
+      0.96875
+    ],
+    [
+      2080,
+      0.96875
+    ],
+    [
+      2240,
+      0.96875
+    ],
+    [
+      2400,
+      0.96875
+    ],
+    [
+      2496,
+      0.96875
+    ],
+    [
+      2656,
+      0.96875
+    ],
+    [
+      2688,
+      0.9583333333333333
+    ]
+  ],
+  "mean": 0.98,
+  "confirmed": 0.98,
+  "groups": [
+    "ZZ"
+  ],
+  "group_counts": {
+    "g0": {
+      "00": 156,
+      "11": 144
+    }
+  },
+  "counts": {
+    "00": 156,
+    "11": 144
+  },
+  "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\n// Supplied input q0 first: 00\nh q[0];\ncx q[0],q[1];",
+  "seconds": 10.167751199973281,
+  "engine": "M2-SPSA",
+  "ideal": 1.0,
+  "target": [
+    0.5,
+    0.0,
+    0.0,
+    0.5
+  ]
+}

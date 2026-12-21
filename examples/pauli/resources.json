@@ -1,0 +1,24 @@
+{
+  "initial": "00",
+  "gates": [
+    "h",
+    "cx",
+    "ry",
+    "rz"
+  ],
+  "edges": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      0
+    ]
+  ],
+  "budget": 3000,
+  "steps": 1,
+  "depth": 8,
+  "limit": 4,
+  "seed": 42
+}

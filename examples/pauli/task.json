@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "n_qubits": 2,
+  "objective": {
+    "type": "hamiltonian",
+    "direction": "min",
+    "offset": 0,
+    "terms": [
+      [
+        -1,
+        "ZZ"
+      ],
+      [
+        -1,
+        "XX"
+      ]
+    ]
+  }
+}

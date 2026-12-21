@@ -1,0 +1,111 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>量子态设计 · BEQAS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3fa;color:#163052;font:14px/1.65 "Microsoft YaHei",sans-serif}header,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{padding:15px 4%;color:white;background:#162b50}strong{font: bold 23px Georgia;letter-spacing:2px}a{color:inherit}header select{margin-left:auto;width:240px}main{width:94%;max-width:1450px;margin:24px auto;display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px}
+form,article{background:white;border-radius:16px;padding:21px;box-shadow:0 4px 22px #192e5109;min-width:0}form{align-self:start}article{margin-bottom:16px}h2,h3{margin:0 0 10px}h3{font-size:16px;margin-top:14px}input,textarea,select,button,.btn{font:inherit;max-width:100%;width:100%;padding:7px;border:1px solid #c4d3e6;border-radius:8px;background:white;color:#163052}button,.btn{cursor:pointer}.btn{width:auto;text-decoration:none}button[aria-pressed=true],#go{color:white;background:#2855c5;border-color:#2855c5}button:disabled{opacity:.5}#go{padding:11px;margin-top:12px}#gates{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#edges{display:grid;gap:3px;text-align:center;align-items:center;margin-top:8px}#edges button{padding:2px}#edges button[aria-pressed=true]{background:#00776d;border-color:#00776d}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}label{display:block;margin-top:6px}small,p{color:#526985}small{font-size:12px}.scroll{overflow:auto;max-height:390px}#board{background:radial-gradient(#d5e0f0 1px,transparent 1px) 0 0/16px 16px;margin:18px 0}svg{display:block;font:14px Consolas,monospace}#stats{display:flex;gap:18px;flex-wrap:wrap}b{display:block;font: bold 21px Consolas;color:#19365e}#stats small:first-child b{color:#00776d;font-size:28px}table{width:100%;border-collapse:collapse;font:14px/2 Consolas,monospace}td,th{border-bottom:1px solid #e3ebf5;padding:5px;text-align:left;white-space:nowrap}th{background:#edf3fa;position:sticky;top:0}#status{color:#2855c5}#info,pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}#empty{padding:30px 0}#progress{width:100%}@media(max-width:800px){main{grid-template-columns:1fr}header select{margin:0}}
+</style>
+<header><strong>BEQAS</strong><a href="/graph">量子任务工作台 ↗</a>量子态设计<a href="/">基态搜索</a><select id="hist" aria-label="设计历史"></select></header>
+<main><form id="params"><h2>从输入态到目标态</h2>
+<div class="pair"><label>量子比特数<select id="n"></select></label><label>随机种子<input type="number" id="seed" min="0" max="999999" value="42" required></label></div>
+<div id="states"></div><small id="hint"></small>
+<h3>可用门</h3><div id="gates"></div>
+<h3>硬件连接</h3><select id="top" aria-label="连接预设"><option>线形</option><option>环形</option><option>全连接</option><option>无连接</option><option disabled>自定义</option></select>
+<small>点击格子开关单向连边。行是起点，列是终点。</small><div id="edges"></div>
+<h3>资源限制</h3><div class="pair"><label>最大深度<input type="number" id="depth" required min="1" max="24" value="8"></label><label>双比特门上限<input type="number" id="limit" required min="0" max="32" value="4"></label></div>
+<label>测量预算 · shots<input type="number" id="budget" required min="500" max="50000" value="3000"></label>
+<label>验收保真度（%，可选）<input id="threshold" type="number" min="0" max="100" step="any"></label><button id="go">自动设计量子线路 →</button><div role="status" id="status"></div></form>
+<section><article><div class="row"><h2 style="margin-right:auto">已完成的设计</h2><a class="btn" hidden id="qasm">下载 QASM</a><a class="btn" hidden id="json">下载 JSON</a></div>
+<div id="empty">选择初态、目标态和硬件限制，点击自动设计。可以先试试用 H 和 CX 从 |00⟩ 制备 Bell 态。</div>
+<div id="out" hidden><p id="meta"></p><div id="stats"></div><div id="board" class="scroll"></div><div id="info"></div><p id="cost"></p>
+<details><summary>查看本次输入条件与线路代码</summary><pre id="code"></pre></details></div></article>
+<article id="comparison" hidden><h2>态向量对照</h2><small>表中为复振幅，q0 在最左侧。绿色条表示输出概率，整体相位不影响保真度。</small><div class="scroll"><table><thead><tr><th>基态</th><th>输入</th><th>目标</th><th>输出</th><th>输出概率</th></tr></thead><tbody id="rows"></tbody></table></div></article>
+<article><h3>如何理解结果</h3>理想保真度 F = |⟨目标态|输出态⟩|²，越接近 100% 越好。搜索以每批 64 shots 模拟目标投影，保留 10% 独立复测。有限搜索不保证找到最优线路。
+<p>默认已提供输入态。线路资源和 QASM 仅包含变换本身，不包含初态制备或目标投影的硬件实现。非零初态请配合 JSON 中的归一化输入向量使用。模拟器按 q0 到 q(n−1) 排列，导入其他框架时请核对位序。</p></article></section></main>
+<script>
+const $=id=>document.getElementById(id), num=id=>Number($(id).value)
+for(let i=2;i<=8;i++)$('n').add(new Option(i,i))
+for(let key of ['initial','target']){
+ $('states').insertAdjacentHTML('beforeend','<label>'+(key==='initial'?'初始态':'目标态')+'<select id="'+key+'"><option value="zero">全零态</option><option value="plus">均匀叠加 |+⟩ⁿ</option><option value="ghz">Bell Φ+ / GHZ+</option><option value="w">W 态</option><option value="bits">计算基态 · 比特串</option><option value="vector">自定义复振幅</option></select><textarea hidden rows="3" id="'+key+'Text"></textarea></label>')
+ $(key).onchange=inputs
+}
+$('target').value='ghz'
+function inputs(){
+ let n=num('n')
+ for(let key of ['initial','target']){
+ let t=$(key+'Text'),v=$(key).value
+ t.hidden=!['bits','vector'].includes(v);t.placeholder=v==='bits'?'0'.repeat(n):'例如 1 0 0 1i'
+ }
+ $('hint').textContent='q0 在最左。输入 '+n+' 位比特串或 '+2**n+' 个用空格分隔的振幅，自动归一化。'
+}
+function toggle(parent,label,value,active){
+ let b=document.createElement('button');b.type='button';b.value=value;b.title=label;b.setAttribute('aria-label',label)
+ function set(on){b.setAttribute('aria-pressed',on);b.textContent=parent==='edges'?(on?'●':'·'):label}
+ set(active);b.onclick=()=>{set(b.getAttribute('aria-pressed')!=='true');if(parent==='edges')$('top').selectedIndex=4}
+ $(parent).append(b)
+}
+for(let g of 'h x y z s t rx ry rz cx cz swap'.split(' '))toggle('gates',g.toUpperCase(),g,['h','ry','rz','cx'].includes(g))
+function grid(){
+ inputs();let n=num('n'),e=$('edges'),t=$('top').selectedIndex
+ if(t===4){$('top').selectedIndex=t=0}
+ e.style.gridTemplateColumns='repeat('+(n+1)+',1fr)';e.innerHTML='<small>→</small>'
+ for(let i=0;i<n;i++)e.insertAdjacentHTML('beforeend','<small>'+i+'</small>')
+ for(let i=0;i<n;i++){
+ e.insertAdjacentHTML('beforeend','<small>'+i+'</small>')
+ for(let j=0;j<n;j++){
+ if(i===j){e.insertAdjacentHTML('beforeend','<span>—</span>');continue}
+ let d=Math.abs(i-j);toggle('edges',i+' → '+j,i+','+j,t===2||t<2&&d===1||t===1&&d===n-1)
+ }}
+}
+$('top').onchange=$('n').onchange=grid;grid()
+function selected(k){return [...$(k).querySelectorAll('[aria-pressed=true]')].map(b=>b.value)}
+function spec(k){
+ let v=$(k).value,s=$(k+'Text').value.trim()
+ if(v==='bits'&&(!/^[01]+$/.test(s)||s.length!==num('n')))throw Error('比特串长度应等于比特数')
+ if(v==='vector'&&s.split(/[ ,\s]+/).length!==2**num('n'))throw Error('请填写 '+2**num('n')+' 个振幅')
+ return ['bits','vector'].includes(v)?s:v
+}
+async function api(url,opts){let r=await fetch(url,opts),v=await r.json();if(!r.ok)throw Error(v);return v}
+const pct=x=>(100*x).toFixed(3)+'%', amp=([r,i])=>r.toFixed(4)+(i<0?' − ':' + ')+Math.abs(i).toFixed(4)+'i'
+async function show(){
+ let id=$('hist').value;if(!id)return
+ let d=await api('/states/'+id);if(id!==$('hist').value)return
+ let c=d.config,n=c.n
+ $('empty').hidden=true;$('out').hidden=$('comparison').hidden=false
+ $('meta').textContent=n+' 比特 · Seed '+c.seed+' · '+c.gates.join(' / ').toUpperCase()+' · '+c.edges.length+' 条有向连边'
+ $('stats').innerHTML=[['理想保真度',pct(d.fidelity)],['独立复测',pct(d.confirmed)],['深度',d.depth+'/'+c.depth],['双比特门',d.two+'/'+c.limit],['实耗 shots',d.spent+'/'+c.budget]].map(([k,v])=>'<small>'+k+'<b>'+v+'</b></small>').join('')
+ let w=Math.max(360,d.gates.length*84+100),svg='<svg width="'+w+'" height="'+(n*58+18)+'">',y=q=>38+q*58
+ for(let q=0;q<n;q++)svg+='<text x="10" y="'+(y(q)+4)+'">q'+q+'</text><path stroke="#91a7c1" d="M42 '+y(q)+'H'+(w-15)+'"/>'
+ d.gates.forEach(([g,a,b],i)=>{
+ let x=83+i*84
+ if(['cx','cz','swap'].includes(g)){
+ svg+='<path stroke="#19365e" stroke-width="2" d="M'+x+' '+y(a)+'V'+y(b)+'"/>'
+ for(let q of [a,b])svg+='<text font-size="24" text-anchor="middle" x="'+x+'" y="'+(y(q)+7)+'">'+(g==='swap'?'×':q===a?'●':g==='cx'?'⊕':'Z')+'</text>'
+ }else svg+='<rect x="'+(x-32)+'" y="'+(y(a)-20)+'" width="64" height="40" rx="8" fill="#2855c5"/><text text-anchor="middle" fill="white" x="'+x+'" y="'+(y(a)+4)+'">'+g.toUpperCase()+(b===null?'':'<tspan x="'+x+'" dy="13" font-size="10">'+b.toFixed(4)+'</tspan>')+'</text>'
+ })
+ $('board').innerHTML=svg+'</svg>'
+ $('info').textContent=d.gates.map(([g,a,b])=>g.toUpperCase()+'('+a+(b===null?'':', '+b)+')').join(' → ')||'空线路 · 保持输入态'
+ $('cost').textContent='总门数 '+d.gates.length+' · CX '+d.gates.filter(g=>g[0]==='cx').length+' · 候选 '+d.candidates+' · 搜索 '+(d.spent-d.final)+' + 复测 '+d.final+' shots · '+d.seconds.toFixed(2)+' 秒'
+ if(c.threshold!=null)$('cost').textContent+=' · 理想保真度'+(d.fidelity+1e-10>=c.threshold?'达到':'未达到')+pct(c.threshold)+' 目标'
+ $('code').textContent=JSON.stringify(c,null,2)+'\n'+d.qasm
+ $('rows').innerHTML=d.vectors[2].map(([r,j],i)=>{let p=r*r+j*j;return '<tr><td>|'+i.toString(2).padStart(n,'0')+'⟩</td>'+d.vectors.map(v=>'<td>'+amp(v[i])+'</td>').join('')+'<td style="background:linear-gradient(to right,#a6e7d6 '+p*100+'%,transparent 0)">'+pct(p)+'</td></tr>'}).join('')
+ for(let key of ['qasm','json']){let a=$(key);a.hidden=false;URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(new Blob([key==='json'?JSON.stringify(d,null,2):d.qasm]));a.download=id+'.'+key}
+}
+async function refresh(){
+ let ids=await api('/states/');$('hist').replaceChildren(...ids.map(id=>new Option(id.slice(0,15),id)));await show()
+}
+$('hist').onchange=show
+$('params').onsubmit=async e=>{
+ e.preventDefault();$('go').disabled=true
+ try{
+ let c=Object.fromEntries(['n','depth','limit','seed','budget'].map(k=>[k,num(k)]))
+ c.threshold=$('threshold').value===''?null:num('threshold')/100
+ Object.assign(c,{initial:spec('initial'),target:spec('target'),gates:selected('gates'),edges:selected('edges').map(v=>v.split(',').map(Number))})
+ if(!c.gates.length)throw Error('请至少选择一个门')
+ $('status').textContent='正在模拟搜索，完成后自动显示结果…'
+ await api('/states',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)})
+ await refresh();$('status').textContent='线路已保存'
+ }catch(err){$('status').textContent=err.message}finally{$('go').disabled=false}
+}
+refresh().catch(e=>$('status').textContent=e.message)
+</script></html>

@@ -22,8 +22,8 @@ def load_config(path: str | Path) -> dict[str, Any]:
 def validate_config(config: dict[str, Any]) -> None:
     task = config.get("task", {})
     search = config.get("search", {})
-    if task.get("type") != "ising":
-        raise ValueError("this release supports task.type=ising")
+    from beqas.quantum.hamiltonian import from_task
+    from_task(task)
     if int(task.get("n_qubits", 0)) < 2:
         raise ValueError("Ising task needs at least two qubits")
     method = str(search.get("method", "M1")).upper()

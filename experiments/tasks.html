@@ -1,0 +1,213 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BEQAS · 量子线路实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5fa;color:#1d2843;font:14px/1.55 "Microsoft YaHei",sans-serif}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:15px 3%;background:white;border-bottom:1px solid #dfe5ef}header strong{font:bold 23px Georgia;letter-spacing:1px}header select{max-width:260px}small,label,summary{font-size:13px;color:#53617c}label{display:block;margin:9px 0}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:16px}a{color:#4446b6;text-decoration:none}button,select,input,textarea,.btn{font:inherit;color:inherit;background:white;border:1px solid #d9dfea;border-radius:8px;padding:8px 11px;min-width:0;max-width:100%}button,.btn,select,summary{cursor:pointer}button:hover,.btn:hover{border-color:#595bd6}input,textarea,select{width:100%;color:#192748;margin-top:4px}button:disabled{opacity:.6;cursor:wait}textarea,pre,code,b,svg text{font-family:Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere}main{display:grid;grid-template-columns:318px minmax(0,1fr);align-items:start;gap:22px;margin:22px auto;width:95%;max-width:1520px}article,aside{background:white;border:1px solid #e1e6ef;border-radius:15px;padding:20px;min-width:0}article{margin-bottom:16px}section{min-width:0}.pair,.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.split{grid-template-columns:1.28fr 1fr;gap:16px}.pair label{margin:3px 0}.grow{margin-right:auto}.primary,[aria-pressed=true]{background:#504acb;color:white;border-color:#504acb}#run{width:100%;padding:12px;font-weight:bold;margin-top:14px}#gates,#matrix{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}#matrix{gap:3px;text-align:center}#matrix button{padding:1px}#matrix [aria-pressed=true]{background:#087e78;border-color:#087e78}#gates button{padding:5px;font:14px Consolas}aside h3{margin-top:16px}details{margin-top:13px}summary{font-weight:bold}#hero{background:#192747;color:#fff;border:none}#hero small{color:#bec9e6}#circuit{background:radial-gradient(#344567 1px,transparent 1px) 0 0/16px 16px;overflow:auto;margin:12px 0}#circuit svg{min-width:100%;display:block}#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0 0}b{display:block;font-size:23px;line-height:1.3}#stats div:first-child b{color:#67ead3}#stats div+div{padding-left:18px;border-left:1px solid #394a6d}#answer{font-size:16px;margin:10px 0;color:#24536d}#bars{display:flex;overflow:hidden;border-radius:6px;height:14px;margin:18px 0}#cost div{display:flex;align-items:center;gap:8px;margin:6px 0}i{width:10px;height:10px;border-radius:3px}#cost code{margin-left:auto}#chart svg,#graph svg{width:100%;max-height:220px}#plot{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:12px}.bar{display:grid;grid-template-columns:90px 1fr 75px;align-items:center;margin:6px 0;gap:8px}.bar span{background:#edf0fa;border-radius:4px}.bar i{display:block;background:#5757cf}#histogram{max-height:255px;overflow:auto}#status,#notice{white-space:pre-wrap;overflow-wrap:anywhere;color:#4539ac;margin-top:8px}#summary{margin:10px 0;overflow-wrap:anywhere;background:#f4f5fc;padding:10px;border-radius:8px}dialog{width:min(670px,95%);color:inherit;border:0;border-radius:16px;padding:24px}dialog::backdrop{background:#0f193980}#json{font-size:13px}nav{margin-bottom:14px}#results{font-size:13px}progress{width:100%;accent-color:#504acb}.btn{display:inline-block}#hero .btn{background:#29395b;border-color:#4c5d80;font-size:13px}#hero h2{font-size:19px}#resources{margin-top:8px}#formula{max-height:175px;overflow:auto}#graph:empty{display:none}#plot:has(#graph:empty){display:block}#chart svg{display:block}#history{margin:0}#target{color:#535fc1}#legend{margin-top:8px}
+@media(max-width:1100px){.split{display:block}#stats{grid-template-columns:1fr 1fr}#stats div+div{border:0;padding:0}}@media(max-width:780px){main{display:block}aside{margin-bottom:18px}#plot{display:block}header select{max-width:100%}article{padding:15px}#stats{gap:12px}header small{display:none}}
+</style>
+<header><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#504acb"/><path stroke="white" stroke-width="2" d="M5 11H31M5 25H31M13 11V25"/><circle cx="13" cy="11" r="4" fill="#71ead9"/><circle cx="13" cy="25" r="5" stroke="white" fill="#504acb"/><rect x="21" y="7" width="8" height="8" fill="white"/></svg><strong>BEQAS</strong><small class="grow">量子线路实验室　/　DeepQuantum · CPU</small><a href="/legacy">实验档案</a><select id="history" aria-label="查看已完成的运行"></select><button class="primary" id="agent">✧　Agent 建模</button></header>
+<main><aside><h2>设计任务</h2><label>目标与样例<select id="preset"><option value="maxcut6">Hamiltonian · 六节点最大割</option><option value="pauli">Hamiltonian · −XX − ZZ 双组</option><option value="bell">目标态 · Bell Φ+</option><option value="distribution">目标分布 · 双峰分布</option></select></label>
+<div id="summary"></div><div class="row"><button id="edit">编辑目标</button><label class="btn">导入 JSON<input type="file" hidden id="upload" accept=".json"></label><a id="save">导出</a></div>
+<h3>资源限制</h3><form id="form">
+<div class="pair"><label>初始态<input id="initial" required></label><label>随机种子<input id="seed" type="number" min="0" max="999999" required></label></div>
+<div class="pair"><label>预算 · shots<input id="budget" type="number" required min="500" max="100000"></label><label>SPSA 步数<input id="steps" type="number" min="1" max="3" required></label>
+<label>最大深度<input id="depth" type="number" required min="1" max="32"></label><label>双比特门上限<input id="limit" type="number" required min="0" max="64"></label></div>
+<h3>可用门</h3><div id="gates"></div>
+<label>硬件连接<select id="top"><option>线形 · 双向</option><option>环形 · 双向</option><option>全连接</option><option>无连接</option><option disabled>自定义</option></select></label>
+<details><summary>编辑有向连接矩阵</summary><small>行是起点，列是终点</small><div id="matrix"></div></details>
+<button id="run" class="primary">▶　运行 M2 + SPSA</button>
+<progress hidden id="progress"></progress><div id="status" role="status"></div>
+<small>保留 10% 独立复测。初态可填基态串、zero、plus、ghz、w 或复振幅。输入态由外部提供，线路仅统计变换门。求解过程不调用 Agent。</small></form></aside>
+<section><nav><h2 class="grow" id="heading">加载实验记录</h2><button id="restore">复用这次配置</button><a id="download" class="btn">完整数据 ↓</a></nav>
+<article id="hero"><div class="row"><h2 class="grow">选定量子线路</h2><small id="meta"></small><a id="qasm" class="btn">QASM ↓</a></div><div id="circuit"></div><small id="resources"></small><div id="stats"></div></article>
+<div class="split"><article><h3>搜索收敛</h3><small id="metric"></small><div id="chart"></div><small id="legend"></small></article>
+<article><h3>测量预算</h3><div id="bars"></div><div id="cost"></div><small id="used"></small></article></div>
+<article><h3>独立复测与解码</h3><div id="answer"></div><div id="plot"><div id="graph"></div><div id="histogram"></div></div>
+<details open><summary>测量组与 M2 分配</summary><pre id="groups"></pre></details><details><summary>本次任务、资源及线路源码</summary><pre id="code"></pre></details></article>
+<article><h3>读图说明</h3><p>搜索只使用有限采样。区间重叠时优先给不确定性较大的候选追加测量，多组任务按组内样本标准差分配。区间仍重叠时按采样得分排序。SPSA 用两次扰动评价更新旋转角，无旋转门时跳过。</p><small>目标态使用模拟投影，不计硬件投影制备。分布得分为 1 − 总变差距离，越高越好。图问题的经典最优值仅在选定线路后枚举验证。q0 在最左侧。</small></article></section></main>
+<dialog id="editor"><div class="row"><h2 class="grow">编辑量子目标</h2><button id="close">关闭</button></div>
+<details id="agentBox"><summary>Agent · 从题目生成任务</summary>
+<label>服务<select id="provider"><option value="codex">Codex CLI</option><option value="custom">自定义 Chat Completions</option></select></label>
+<div hidden id="credentials"><input aria-label="API Base URL" id="base" placeholder="API Base URL · https://…/v1"><input aria-label="API Key" id="key" type="password" autocomplete="off" placeholder="API Key · 提交后清空"><input id="model" aria-label="模型名" placeholder="模型名"></div>
+<textarea id="problem" rows="4" aria-label="题目">求六节点无向图最大割，边 (0,1),(0,2),(0,3),(1,3),(2,3),(2,4),(3,4),(3,5),(4,5)，边权均为 1。</textarea>
+<button id="ask">发送题目给所选模型</button><p id="reason"></p></details>
+<label>目标类型<select id="kind"><option value="graph">图问题 / 对角 Ising JSON</option><option value="hamiltonian">Hamiltonian</option><option value="state">纯态</option><option value="distribution">概率分布</option></select></label>
+<div id="params"><div class="pair"><label>比特数<input id="n" type="number" min="2" max="8"></label><label id="direction">优化方向<select id="dir"><option>min</option><option>max</option></select></label></div><label id="constant">常数偏移<input type="number" step="any" id="offset"></label>
+<p id="help"></p><textarea rows="5" id="values" aria-label="目标参数"></textarea></div>
+<textarea id="json" rows="12" aria-label="任务 JSON"></textarea>
+<div id="notice" role="alert"></div><button class="primary" id="apply">校验并使用此任务</button></dialog>
+<script>
+const $=id=>document.getElementById(id),num=id=>Number($(id).value),pct=x=>(100*x).toFixed(2)+'%',fmt=x=>Number(x.toFixed(5)).toString()
+let task,current,request=0
+const names={maxcut:'最大割',cover:'最小顶点覆盖',mis:'最大独立集',binary:'对角 Ising',state:'目标态',distribution:'目标分布',hamiltonian:'Hamiltonian'}
+const title=t=>names[t.decoder?.type||t.objective.type]+' · '+t.n_qubits+' 比特'
+const write=(id,v)=>$(id).textContent=v
+const statusMsg=e=>write('status',e.message)
+async function api(path,body){
+ const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+ if(!r.ok)throw Error(await r.json());return r.json()
+}
+function link(id,str,name){const a=$(id);URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(new Blob([str]));a.download=name}
+function toggle(id,label,value,active){
+ const b=document.createElement('button');b.type='button';b.value=value;b.title=label;b.setAttribute('aria-label',label)
+ function set(on){b.setAttribute('aria-pressed',on);b.textContent=id==='matrix'?(on?'●':'·'):label}
+ set(active);b.onclick=()=>{set(b.getAttribute('aria-pressed')!=='true');if(id==='matrix')$('top').selectedIndex=4}
+ $(id).append(b)
+}
+function grid(edges){
+ const n=task.n_qubits,m=$('matrix'),p=$('top').selectedIndex
+ m.style.gridTemplateColumns='repeat('+(n+1)+',1fr)';m.innerHTML='<small>→</small>'
+ for(let j=0;j<n;j++)m.insertAdjacentHTML('beforeend','<small>'+j+'</small>')
+ for(let i=0;i<n;i++){
+ m.insertAdjacentHTML('beforeend','<small>'+i+'</small>')
+ for(let j=0;j<n;j++){
+ if(i===j){m.insertAdjacentHTML('beforeend','<span>—</span>');continue}
+ let d=Math.abs(i-j);toggle('matrix',i+' → '+j,i+','+j,edges?edges.some(([a,b])=>a===i&&b===j):p===2||p<2&&d===1||p===1&&d===n-1)
+ }}
+}
+$('top').onchange=()=>grid()
+function load(t,c){
+ const prev=task;task=t;const o=t.objective,n=t.n_qubits
+ write('summary',title(t)+' · '+(o.terms?o.direction+' H / '+o.terms.length+' 个 Pauli 项':o.type==='state'?'投影保真度':'1 − TV 距离'))
+ link('save',JSON.stringify(t,null,2),'task.json')
+ if(c){
+ for(let k of ['seed','initial','budget','steps','depth','limit'])$(k).value=c[k]??1
+ $('gates').replaceChildren()
+ for(let g of 'h x y z s t rx ry rz cx cz swap'.split(' '))toggle('gates',g.toUpperCase(),g,c.gates.includes(g))
+ $('top').selectedIndex=c.edges.length===2*(n-1)&&c.edges.every(([a,b])=>Math.abs(a-b)===1)?0:4
+ grid(c.edges)
+ }else if(prev?.n_qubits!==n){$('initial').value='0'.repeat(n);$('top').selectedIndex=0;grid()}
+}
+function fields(t){
+ const o=t.objective,k=t.version===1?'graph':o.type
+ $('kind').value=k;$('json').hidden=k!=='graph';$('params').hidden=k==='graph'
+ $('json').value=JSON.stringify(t,null,2);$('n').value=t.n_qubits
+ $('direction').hidden=$('constant').hidden=k!=='hamiltonian'
+ $('dir').value=o.direction||'min';$('offset').value=o.offset||0
+ write('help',k==='state'?'填 zero、plus、ghz、w、基态串，或用空格分隔 2ⁿ 个复振幅，例如 1 0 0 1j。':k==='distribution'?'按计算基顺序填写 2ⁿ 个非负权重，自动归一化。':'每行 系数 Pauli串，支持 I X Y Z，例如 -1 XX。')
+ $('values').value=o.terms?o.terms.map(x=>x.join(' ')).join('\n'):Array.isArray(o.target)?o.target.join(' '):o.target
+}
+$('kind').onchange=async()=>fields((await api('/tasks/demo-'+({graph:'maxcut6',state:'bell',distribution:'distribution',hamiltonian:'pauli'})[$('kind').value])).config.task)
+function openEdit(agent=false){fields(task);$('agentBox').open=agent;write('notice','');$('editor').showModal()}
+$('close').onclick=()=>$('editor').close();$('agent').onclick=()=>openEdit(true);$('edit').onclick=()=>openEdit()
+$('provider').onchange=()=>{$('credentials').hidden=$('provider').value==='codex';$('key').value=''}
+$('ask').onclick=async()=>{
+ let b={problem:$('problem').value,provider:$('provider').value}
+ if(b.provider==='custom')for(let k of ['base','key','model'])b[k]=$(k).value.trim()
+ $('key').value='';$('ask').disabled=true;write('reason','正在建模…')
+ try{let d=await api('/model',b);fields(d.task);write('reason',d.explanation)}catch(e){write('reason',e.message)}finally{$('ask').disabled=false}
+}
+async function applyTask(t){
+ await api('/validate',{task:t});load(t);$('preset').value='';$('editor').close();write('status','任务已更新，请核对资源。右侧保留上一次结果。')
+}
+$('upload').onchange=async()=>{try{await applyTask(JSON.parse(await $('upload').files[0].text()))}catch(e){statusMsg(e)}}
+$('apply').onclick=async()=>{
+ try{
+ let type=$('kind').value,v=$('values').value.trim(),o={type}
+ if(type==='hamiltonian')Object.assign(o,{direction:$('dir').value,offset:num('offset'),terms:v.split(/\n/).map(line=>{let [a,w]=line.trim().split(/\s+/);return [Number(a),w]})})
+ else o.target=type==='distribution'?v.split(/[,\s]+/).map(Number):v
+ await applyTask(type==='graph'?JSON.parse($('json').value):{version:2,n_qubits:num('n'),objective:o})
+ }catch(e){write('notice',e.message)}
+}
+function draw(d){
+ let n=d.config.n
+ let layers=Array(n).fill(0),w=Math.max(340,d.depth*96+160),svg='<svg height="'+(n*48+34)+'" width="'+w+'" fill="#def0ff">',y=q=>36+q*48
+ for(let q=0;q<n;q++)svg+='<text x="10" y="'+(y(q)+4)+'">q'+q+'</text><path stroke="#91a7c1" d="M42 '+y(q)+'h10000"/>'
+ d.gates.forEach(([g,a,b],i)=>{
+ const wires=['cx','cz','swap'].includes(g)?[a,b]:[a]
+ const layer=1+Math.max(...wires.map(q=>layers[q]))
+ for(let q of wires)layers[q]=layer
+ let x=(10+80*layer/(d.depth+1))+'%'
+ if(['cx','cz','swap'].includes(g)){
+ svg+='<line stroke="#75e8d4" stroke-width="2" x1="'+x+'" x2="'+x+'" y1="'+y(a)+'" y2="'+y(b)+'"/>'
+ for(let q of [a,b])svg+='<text font-size="24" text-anchor="middle" x="'+x+'" y="'+(y(q)+7)+'">'+(g==='swap'?'×':q===a?'●':g==='cx'?'⊕':'Z')+'</text>'
+ }else svg+='<rect x="'+x+'" transform="translate(-32 0)" y="'+(y(a)-20)+'" width="64" height="40" rx="8" fill="#655bcc"/><text text-anchor="middle" fill="white" x="'+x+'" y="'+(y(a)+4)+'">'+g.toUpperCase()+(b===null?'':'<tspan x="'+x+'" dy="13" font-size="10">'+b.toFixed(4)+'</tspan>')+'</text>'
+ })
+ $('circuit').innerHTML=svg+'</svg>'
+
+}
+function network(d){
+ let n=d.config.n,b=d.bits,k=d.config.kind
+ const points=Array.from({length:n},(_,i)=>[210+145*Math.cos(i*2*Math.PI/n),124+95*Math.sin(i*2*Math.PI/n)])
+ let svg='<svg viewBox="0 0 420 250" style="width:100%;max-height:320px">'
+ for(let [i,j,w] of d.edges){
+ let [x,y]=points[i],[u,v]=points[j],cross=b&&b[i]!==b[j]
+ svg+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+(cross&&k==='maxcut'?'#00776d':'#b2bfd5')+'" stroke-width="2.5"><title>'+i+' — '+j+' · '+w+'</title></line>'
+ }
+ points.forEach(([x,y],i)=>svg+='<circle cx="'+x+'" cy="'+y+'" r="16" fill="'+(b&&b[i]==='1'?'#00776d':'#2855c5')+'"/><text x="'+x+'" y="'+(y+5)+'" text-anchor="middle" fill="white">'+i+'</text>')
+ $('graph').innerHTML=svg+'</svg><small>问题图 · 蓝色 0，绿色 1。最大割中绿色连线为跨组边。</small>'
+
+}
+function render(d){
+ current=d
+ const c=d.config,t=c.task,kind=c.kind,isGraph=!!d.bits, sign=t.objective.direction==='min'?-1:1
+ write('heading',title(t));write('meta',(d.engine||'历史版本')+'  /  Seed '+c.seed)
+ draw(d)
+ write('resources',(d.bits?'|'+d.bits+'⟩　·　':'')+d.gates.length+' 个门　·　深度 '+d.depth+' / '+c.depth+'　·　双比特门 '+d.two+' / '+c.limit+'　·　'+d.seconds.toFixed(2)+' s')
+ let result=d.confirmed??d.mean*sign
+ let stats=[d.ideal!=null?['独立复测',pct(result)]:['复测期望值',fmt(result)],d.ideal!=null?['离线理想值',pct(d.ideal)]:isGraph?['最优命中率',pct(d.probability)]:['测量组',d.groups?.length||1],['实际 shots',d.spent.toLocaleString()],['预算利用率',pct(d.spent/c.budget)]]
+ $('stats').innerHTML=stats.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+ link('download',JSON.stringify(d,null,2),'design.json');link('qasm',d.qasm,'design.qasm')
+ write('code',JSON.stringify(c,null,2)+'\n'+d.qasm)
+ let trace=d.trace.map(([x,y])=>[x,sign*y]),values=trace.map(p=>p[1]),lo=Math.min(...values),hi=Math.max(...values)
+ if(lo===hi){lo-=.1;hi+=.1}
+ let path=trace.map(([x,y],i)=>(i?'L':'M')+(68+397*x/(d.spent-d.final))+' '+(155-132*(y-lo)/(hi-lo))).join(' ')
+ let marks=[0,.5,1].map(u=>'<path stroke="#dee3f1" d="M68 '+(155-132*u)+'H465"/><text x="0" y="'+(159-132*u)+'">'+(lo+(hi-lo)*u).toFixed(3)+'</text>').join('')
+ $('chart').innerHTML='<svg viewBox="0 0 480 192" fill="#566580">'+marks+'<path stroke="#554ace" stroke-width="3" fill="none" d="'+path+'"/><text x="68" y="185">0</text><text text-anchor="end" x="465" y="185">'+(d.spent-d.final)+' shots</text></svg>'
+ write('metric',({state:'投影保真度 ↑',distribution:'分布相似度 ↑'})[kind]||('能量 '+(sign<0?'↓':'↑')))
+ const cost=d.costs||{},steps=(d.events||[]).filter(e=>e.purpose==='spsa+').length
+ write('legend',trace.length+' 次选优记录 · '+steps+' 步 SPSA · '+(d.events||[]).filter(e=>e.purpose==='refine').length+' 次复评')
+ let parts=[['初始与筛选',(cost.initial||0)+(cost.screen||0),'#504acb'],['SPSA 扰动',2*(cost['spsa+']||0),'#3289db'],['M2 复评',cost.refine||0,'#078477'],['最终确认',d.final,'#ca832a'],['未使用',c.budget-d.spent,'#dce2ef']]
+ if(!d.costs)parts=[['旧版搜索',d.spent-d.final,'#504acb'],...parts.slice(-2)]
+ $('bars').innerHTML=parts.map(([k,v,col])=>'<span style="background:'+col+';width:'+100*v/c.budget+'%"></span>').join('')
+ $('cost').innerHTML=parts.map(([k,v,col])=>'<div><i style="background:'+col+'"></i>'+k+'<code>'+v.toLocaleString()+'</code></div>').join('')
+ write('used','预算上限 '+c.budget.toLocaleString()+' shots')
+ $('graph').replaceChildren()
+ let note='独立确认 '+d.final+' shots'
+ if(isGraph){
+ let members=v=>[...d.bits].flatMap((x,i)=>x===v?[i]:[]).join(', ')
+ if(kind!=='binary')network(d)
+ const ratio=kind==='cover'?d.optimum/d.value:d.value/d.optimum
+ note=d.bits+'　'+(kind==='maxcut'?'A {'+members('0')+'}　B {'+members('1')+'}':kind==='binary'?'':'选中 {'+members('1')+'}')+'　最好值 '+fmt(d.value*(kind==='binary'?sign:1))+' / 经典最优 '+fmt(d.optimum*(kind==='binary'?sign:1))+(kind==='binary'?'':' · 近似比 '+pct(ratio))
+ }else if(d.bits===null)note+=' · 未采到可行解'
+ write('answer',note)
+ const counts=d.group_counts||{g0:d.counts}
+ $('histogram').replaceChildren()
+ let lines=[]
+ Object.entries(counts).forEach(([key,v],i)=>{
+ let shots=Object.values(v).reduce((a,b)=>a+b,0),basis=d.groups?.[i]||'Z'.repeat(c.n)
+ let batches=(d.events||[]).filter(e=>e.purpose==='refine').map(e=>e.allocation[key])
+ lines.push(basis+'   复评 '+batches.reduce((a,b)=>a+b,0)+'   终测 '+shots+' shots')
+ let head=document.createElement('small');head.textContent=basis+(d.target?' · 基态 / 目标 → 实测':' · 实测');$('histogram').append(head)
+ const bins={...v}
+ if(d.target)d.target.forEach((v,j)=>{if(v)bins[j.toString(2).padStart(c.n,'0')]??=0})
+ for(let [bits,f] of Object.entries(bins).sort((a,b)=>b[1]-a[1])){
+ let row=document.createElement('div');row.className='bar';if(d.target)row.style.gridTemplateColumns='140px 1fr 75px';row.innerHTML='<code></code><span><i style="width:'+100*f/shots+'%"></i></span><code>'+pct(f/shots)+'</code>';row.firstChild.textContent=bits+(d.target?' / '+pct(d.target[parseInt(bits,2)]):'');row.title=f+' / '+shots;$('histogram').append(row)
+ }
+ })
+ write('groups',lines.join('\n')+(lines.length===1?'\n单组任务只在候选间动态分配。':'\n追加量按组内加权样本标准差分配。'))
+}
+async function select(id,reuse){
+ let serial=++request,d=await api('/tasks/'+id)
+ if(serial!==request)return
+ $('history').value=id;render(d);if(reuse)load(d.config.task,d.config)
+}
+async function refresh(id,reuse=false){
+ let ids=await api('/tasks/')
+ $('history').replaceChildren(...ids.map(x=>new Option(x.startsWith('demo-')?'样例 · '+x.slice(5):x,x)))
+ await select(id,reuse)
+}
+$('restore').onclick=()=>{load(current.config.task,current.config);$('preset').value=''}
+$('history').onchange=()=>select($('history').value,false).catch(statusMsg)
+$('preset').onchange=()=>select('demo-'+$('preset').value,true).catch(statusMsg)
+const chosen=id=>[...$(id).querySelectorAll('[aria-pressed=true]')].map(b=>b.value)
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ const resources={initial:$('initial').value.trim(),gates:chosen('gates'),edges:chosen('matrix').map(v=>v.split(',').map(Number))}
+ for(let k of ['depth','limit','seed','steps','budget'])resources[k]=num(k)
+ $('run').disabled=true;$('progress').hidden=false
+ let start=Date.now(),clock=setInterval(()=>write('status','本地搜索中 · '+Math.round((Date.now()-start)/1000)+' s · 右侧保留上次结果'),500)
+ try{const id=await api('/tasks',{task,resources});await refresh(id);write('status','已保存本次独立求解结果')}
+ catch(err){statusMsg(err)}finally{clearInterval(clock);$('run').disabled=false;$('progress').hidden=true}
+}
+refresh('demo-maxcut6',true).catch(statusMsg)
+</script></html>
