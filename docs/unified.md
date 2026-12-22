@@ -35,7 +35,7 @@ Hamiltonian 的 `ideal`、`optimum` 与 `distance` 只在冻结后由精确对�
 
 ## 工作台与测试
 
-工作台由 `python -m experiments.studio` 启动，页面在 `/tasks`。静态资源独立放在 `experiments/web/`，包含任务配置、冻结线路、结果摘要、搜索收敛、预算账本、独立确认、直方图、分组统计和运行历史。`/api/history` 从 `results/` 读取记录；`POST /tasks` 只接受同源 JSON 并调用独立求解器。演示记录可用 `examples/make_examples.py` 重建。
+工作台由 `python -m experiments.studio` 启动，页面在 `/tasks`。静态资源独立放在 `experiments/web/`，包含任务配置、冻结线路、结果摘要、搜索收敛、预算账本、独立确认、直方图、分组统计和运行历史。界面采用纸白/墨黑/锈红的实验记录风格，减少卡片与圆角；悬停指标、线路、图节点、事件和预算条可看摘要，点击指标/预算行/目录可跳转，点击线路门、图节点、SPSA 行和事件行可打开详情，键盘可操作。支持 `?task=` 深链、记录过滤、复制 QASM/比特串、展开全部记录和移动端布局。`/api/history` 从 `results/` 读取记录；`POST /tasks` 只接受同源 JSON 并调用独立求解器。演示记录可用 `examples/make_examples.py` 重建。
 
 ```powershell
 python -m pytest -q

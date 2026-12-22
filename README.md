@@ -60,7 +60,7 @@ conda run -n deqas python -m experiments.summarize --root results
 - P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、均匀预算演化（B2）、SPSA 与稳定 gate ID 参数继承。
 - P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）。
 - 统一求解器：同一 `Objective` 接口支持 Hamiltonian、目标量子态和目标概率分布；M2 动态预算与 SPSA 参数优化直接集成在 `experiments.solve_task`，无需模型 Agent。
-- 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史；界面设计参考见 `skills/ui/`。
+- 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史。界面采用实验记录风格，支持悬浮提示、点击跳转、门/节点/事件/SPSA 详情、`?task=` 深链、记录过滤和复制；界面设计参考见 `skills/ui/`。
 - 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计。
 
 M3 自适应变异、H2、噪声和真实硬件属于任务书中的可选扩展，本版未把它们标为已完成。

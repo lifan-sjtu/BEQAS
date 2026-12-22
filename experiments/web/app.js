@@ -12,10 +12,39 @@ const NAMES = {
   distribution: "目标分布",
   hamiltonian: "Hamiltonian",
 };
+const PURPOSE = {
+  initial: "初始筛选",
+  screen: "筛选",
+  "spsa+": "SPSA +",
+  "spsa-": "SPSA −",
+  refine: "M2 复评",
+  final: "最终确认",
+};
+const GATE_HINTS = {
+  h: "Hadamard 门 · 生成叠加",
+  x: "Pauli X 门 · 翻转",
+  y: "Pauli Y 门",
+  z: "Pauli Z 门",
+  s: "相位门 S",
+  t: "π/8 相位门 T",
+  rx: "X 轴旋转角 · 会参与 SPSA 优化",
+  ry: "Y 轴旋转角 · 会参与 SPSA 优化",
+  rz: "Z 轴旋转角 · 会参与 SPSA 优化",
+  cx: "CNOT · 双比特受控翻转",
+  cz: "CZ · 双比特受控相位",
+  swap: "SWAP · 交换两个比特",
+};
 
 let task = null;
 let current = null;
 let request = 0;
+let historyRows = [];
+let showAllSpsa = false;
+let showAllEvents = false;
+let showAllHistory = false;
+let spsaPairRows = [];
+let inspectorPayload = "";
+let toastTimer = null;
 
 const num = (id) => Number($(id).value);
 const write = (id, value) => { $(id).textContent = value; };
@@ -78,6 +107,31 @@ function statusMsg(error) {
   write("status", error?.message || String(error));
 }
 
+function toast(message) {
+  const node = $("toast");
+  write("toast", message);
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 2200);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    if (!ok) throw Error("复制失败，请手动选择文本");
+  }
+}
+
 function downloadLink(id, text, name) {
   const link = $(id);
   if (link.dataset.url) URL.revokeObjectURL(link.dataset.url);
@@ -91,8 +145,10 @@ function toggle(containerId, label, value, active) {
   const button = document.createElement("button");
   button.type = "button";
   button.value = value;
-  button.title = label;
   button.setAttribute("aria-label", label);
+  button.dataset.tip = containerId === "matrix"
+    ? "有向连接 " + label + "；点击切换"
+    : (GATE_HINTS[value] || label);
   const set = (on) => {
     button.setAttribute("aria-pressed", String(on));
     button.textContent = containerId === "matrix" ? (on ? "●" : "·") : label;
@@ -241,11 +297,11 @@ function draw(d) {
   const layers = Array(n).fill(0);
   const placed = [];
   let maxLayer = 0;
-  for (const [gate, a, b] of gates) {
+  for (const [index, [gate, a, b]] of gates.entries()) {
     const wires = TWO.has(gate) ? [a, b] : [a];
     const layer = 1 + Math.max(...wires.map((q) => layers[q]));
     for (const q of wires) layers[q] = layer;
-    placed.push({ gate, a, b, layer });
+    placed.push({ gate, a, b, layer, index });
     maxLayer = Math.max(maxLayer, layer);
   }
 
@@ -254,62 +310,58 @@ function draw(d) {
   const left = 58;
   const gateWidth = 56;
   const gap = 18;
-  const width = Math.max(560, left + Math.max(1, maxLayer) * (gateWidth + gap) + 92);
+  const width = Math.max(660, left + Math.max(1, maxLayer) * (gateWidth + gap) + 92);
   const height = top + n * lane + 24;
   const y = (q) => top + q * lane;
   const x = (layer) => left + (layer - 1) * (gateWidth + gap) + gateWidth / 2;
-  const font = "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif";
-  const mono = "Consolas, ui-monospace, monospace";
 
   let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
     + '" viewBox="0 0 ' + width + " " + height
     + '" role="img" aria-label="冻结后的量子线路">';
   for (let q = 0; q < n; q++) {
-    svg += '<text x="10" y="' + (y(q) + 4) + '" fill="#62716a" font-family="' + mono
-      + '" font-size="11">q' + q + "</text>";
-    svg += '<line x1="42" y1="' + y(q) + '" x2="' + (width - 16) + '" y2="' + y(q)
-      + '" stroke="#cad5ce" stroke-width="1"/>';
+    svg += '<text class="qubit-label" x="10" y="' + (y(q) + 4) + '">q' + q + "</text>";
+    svg += '<line class="wire" x1="42" y1="' + y(q) + '" x2="' + (width - 16) + '" y2="' + y(q) + '"/>';
   }
 
-  for (const { gate, a, b, layer } of placed) {
+  for (const { gate, a, b, layer, index } of placed) {
     const cx = x(layer);
+    const name = gate.toUpperCase();
+    const angle = !TWO.has(gate) && typeof b === "number" ? fmt(b, 4) : null;
     const label = gate + " q" + a + (TWO.has(gate) ? " q" + b : "");
+    const tip = "门 " + name + " · " + label.slice(name.length + 1)
+      + (angle ? " · 角度 " + angle + " rad" : "")
+      + " · 点击查看详情";
     if (TWO.has(gate)) {
-      svg += '<g><title>' + esc(label) + "</title>";
-      svg += '<line x1="' + cx + '" y1="' + y(a) + '" x2="' + cx + '" y2="' + y(b)
-        + '" stroke="#577a6c" stroke-width="1.6"/>';
+      svg += '<g class="gate gate-two" data-gate="' + index + '" tabindex="0" role="button" aria-label="'
+        + esc(label) + '" data-tip="' + esc(tip) + '">';
+      svg += '<line x1="' + cx + '" y1="' + y(a) + '" x2="' + cx + '" y2="' + y(b) + '"/>';
       if (gate === "cx") {
-        svg += '<circle cx="' + cx + '" cy="' + y(a) + '" r="4" fill="#0e6656"/>';
-        svg += '<circle cx="' + cx + '" cy="' + y(b)
-          + '" r="9" fill="#fff" stroke="#0e6656" stroke-width="1.6"/>';
-        svg += '<path d="M' + (cx - 6) + " " + y(b) + "H" + (cx + 6) + "M" + cx + " "
-          + (y(b) - 6) + "V" + (y(b) + 6) + '" stroke="#0e6656" stroke-width="1.6"/>';
+        svg += '<circle class="control" cx="' + cx + '" cy="' + y(a) + '" r="4"/>';
+        svg += '<circle class="target" cx="' + cx + '" cy="' + y(b) + '" r="9"/>';
+        svg += '<path class="cross-line" d="M' + (cx - 6) + " " + y(b) + "H" + (cx + 6) + "M" + cx + " "
+          + (y(b) - 6) + "V" + (y(b) + 6) + '"/>';
       } else if (gate === "cz") {
-        svg += '<circle cx="' + cx + '" cy="' + y(a) + '" r="4" fill="#0e6656"/>';
-        svg += '<circle cx="' + cx + '" cy="' + y(b)
-          + '" r="9" fill="#fff" stroke="#0e6656" stroke-width="1.6"/>';
-        svg += '<text x="' + cx + '" y="' + (y(b) + 4)
-          + '" text-anchor="middle" fill="#0e6656" font-family="' + mono
-          + '" font-size="11" font-weight="700">Z</text>';
+        svg += '<circle class="control" cx="' + cx + '" cy="' + y(a) + '" r="4"/>';
+        svg += '<circle class="target" cx="' + cx + '" cy="' + y(b) + '" r="9"/>';
+        svg += '<text class="target-text" x="' + cx + '" y="' + (y(b) + 4)
+          + '" text-anchor="middle">Z</text>';
       } else {
         for (const q of [a, b]) {
-          svg += '<text x="' + cx + '" y="' + (y(q) + 5)
-            + '" text-anchor="middle" fill="#0e6656" font-family="' + font
-            + '" font-size="20" font-weight="700">×</text>';
+          svg += '<text class="swap-mark" x="' + cx + '" y="' + (y(q) + 7)
+            + '" text-anchor="middle">×</text>';
         }
       }
       svg += "</g>";
       continue;
     }
-    const angle = typeof b === "number" ? fmt(b, 4) : null;
-    svg += '<g><title>' + esc(label + (angle ? " (" + angle + ")" : "")) + "</title>";
+    svg += '<g class="gate" data-gate="' + index + '" tabindex="0" role="button" aria-label="'
+      + esc(label + (angle ? " (" + angle + ")" : "")) + '" data-tip="' + esc(tip) + '">';
     svg += '<rect x="' + (cx - gateWidth / 2) + '" y="' + (y(a) - 19) + '" width="' + gateWidth
-      + '" height="38" rx="6" fill="#0e6656"/>';
+      + '" height="38"/>';
     svg += '<text x="' + cx + '" y="' + (y(a) + (angle ? -1 : 4))
-      + '" text-anchor="middle" fill="#fff" font-family="' + mono
-      + '" font-size="11" font-weight="700">' + esc(gate.toUpperCase());
+      + '" text-anchor="middle">' + esc(name);
     if (angle) {
-      svg += '<tspan x="' + cx + '" dy="12" font-size="9" font-weight="400">' + esc(angle) + "</tspan>";
+      svg += '<tspan class="gate-angle" x="' + cx + '" dy="12">' + esc(angle) + "</tspan>";
     }
     svg += "</text></g>";
   }
@@ -323,28 +375,30 @@ function network(d) {
   const kind = d.config.kind;
   if (!bits) return;
   const points = Array.from({ length: n }, (_, i) => [
-    210 + 145 * Math.cos((i * 2 * Math.PI) / n),
-    124 + 95 * Math.sin((i * 2 * Math.PI) / n),
+    220 + 155 * Math.cos((i * 2 * Math.PI) / n),
+    132 + 92 * Math.sin((i * 2 * Math.PI) / n),
   ]);
-  let svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 250" role="img" aria-label="问题图与解码结果">';
+  let svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 270" role="img" aria-label="问题图与解码结果">';
   for (const [i, j, weight] of d.edges || []) {
     const [x1, y1] = points[i];
     const [x2, y2] = points[j];
     const crossing = bits[i] !== bits[j];
-    const stroke = crossing && kind === "maxcut" ? "#0e6656" : "#c4d0c8";
-    svg += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2
-      + '" stroke="' + stroke + '" stroke-width="' + (crossing ? "2.6" : "2") + '">'
-      + "<title>" + esc(i) + " — " + esc(j) + " · " + esc(weight) + "</title></line>";
+    const tip = "边 " + i + " — " + j + " · 权重 " + weight + " · " + (crossing ? "跨组" : "同组");
+    svg += '<line class="graph-edge' + (crossing ? " cut" : "") + '" x1="' + x1 + '" y1="' + y1
+      + '" x2="' + x2 + '" y2="' + y2 + '" data-tip="' + esc(tip) + '"/>';
   }
   points.forEach(([x, y], i) => {
-    const fill = bits[i] === "1" ? "#0e6656" : "#3c6f9c";
-    svg += '<circle cx="' + x + '" cy="' + y + '" r="16" fill="' + fill + '" stroke="#fff" stroke-width="2"/>';
-    svg += '<text x="' + x + '" y="' + (y + 5)
-      + '" text-anchor="middle" fill="#fff" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">'
-      + i + "</text>";
+    const one = bits[i] === "1";
+    const fill = one ? "#b83118" : "#fbfaf6";
+    const color = one ? "#fbfaf6" : "#1e1e1b";
+    const tip = "比特 " + i + " · 当前值 " + bits[i] + " · 点击查看邻接关系";
+    svg += '<g class="graph-node" data-node="' + i + '" tabindex="0" role="button" data-tip="'
+      + esc(tip) + '" aria-label="' + esc(tip) + '">';
+    svg += '<circle cx="' + x + '" cy="' + y + '" r="16" fill="' + fill + '"/>';
+    svg += '<text x="' + x + '" y="' + (y + 5) + '" text-anchor="middle" fill="' + color + '">' + i + "</text></g>";
   });
   svg += "</svg>";
-  svg += '<small>问题图 · 蓝色 0，绿色 1。最大割中绿色连线为跨组边。</small>';
+  svg += '<small>节点数字为比特编号 · 锈红 = 1，纸白 = 0 · 锈红边表示两端比特不同（最大割跨组边）。</small>';
   $("graph").innerHTML = svg;
 }
 
@@ -367,43 +421,56 @@ function drawChart(d, sign, kind) {
     low -= pad;
     high += pad;
   }
-  const width = 480;
-  const height = 200;
-  const ml = 62;
-  const mr = 12;
+  const width = 520;
+  const height = 210;
+  const ml = 60;
+  const mr = 14;
   const mt = 14;
   const mb = 30;
   const sx = (x) => ml + (width - ml - mr) * Math.min(1, Math.max(0, x / xMax));
   const sy = (y) => height - mb - (height - mt - mb) * ((y - low) / (high - low));
-  const path = trace.map(([x, y], i) => (i ? "L" : "M") + sx(x).toFixed(1) + " " + sy(sign * y).toFixed(1)).join(" ");
+  const coords = trace.map(([x, y]) => [sx(x), sy(sign * y)]);
+  const path = coords.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+  const baseline = height - mb;
+  const area = path + "L" + coords[coords.length - 1][0].toFixed(1) + " " + baseline
+    + "L" + coords[0][0].toFixed(1) + " " + baseline + "Z";
   let marks = "";
   for (let i = 0; i < 3; i++) {
     const fraction = i / 2;
     const value = low + (high - low) * fraction;
     const py = sy(value);
-    marks += '<line x1="' + ml + '" y1="' + py + '" x2="' + (width - mr) + '" y2="' + py
-      + '" stroke="#e4ebe6" stroke-width="1"/>';
-    marks += '<text x="' + (ml - 8) + '" y="' + (py + 4)
-      + '" text-anchor="end" fill="#62716a" font-family="Consolas, monospace" font-size="10">'
-      + fmt(value, 3) + "</text>";
+    marks += '<line class="grid-line" x1="' + ml + '" y1="' + py + '" x2="' + (width - mr) + '" y2="' + py + '"/>';
+    marks += '<text class="tick" x="' + (ml - 8) + '" y="' + (py + 4)
+      + '" text-anchor="end">' + fmt(value, 3) + "</text>";
   }
-  const last = trace[trace.length - 1];
-  const lastX = sx(last[0]);
-  const lastY = sy(sign * last[1]);
+  const sampleEvery = Math.max(1, Math.ceil(trace.length / 24));
+  const sampled = [];
+  for (let i = 0; i < trace.length; i += sampleEvery) sampled.push(i);
+  if (sampled[sampled.length - 1] !== trace.length - 1) sampled.push(trace.length - 1);
+  const points = sampled.map((index) => {
+    const [x, y] = coords[index];
+    const [used, score] = trace[index];
+    return '<circle class="chart-point" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1)
+      + '" r="5" tabindex="0" data-tip="' + esc(
+        "选优记录 " + (index + 1) + " / " + trace.length + " · 累计 " + used.toLocaleString()
+        + " shots · 得分 " + fmt(score, 5)
+      ) + '"/>';
+  }).join("");
+  const last = coords[coords.length - 1];
   const metric = ({ state: "投影保真度 ↑", distribution: "分布相似度 ↑" }[kind])
     || ((d.config?.task?.objective?.direction === "min") ? "能量 ↓" : "能量 ↑");
   write("metric", metric);
   $("chart").innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + width + " " + height
     + '" role="img" aria-label="搜索收敛曲线">' + marks
-    + '<line x1="' + ml + '" y1="' + (height - mb) + '" x2="' + (width - mr) + '" y2="' + (height - mb)
-    + '" stroke="#cad5ce" stroke-width="1"/>'
-    + '<text x="' + ml + '" y="' + (height - 10)
-    + '" fill="#62716a" font-family="Consolas, monospace" font-size="10">0</text>'
-    + '<text x="' + (width - mr) + '" y="' + (height - 10)
-    + '" text-anchor="end" fill="#62716a" font-family="Consolas, monospace" font-size="10">'
-    + xMax.toLocaleString() + " shots</text>"
-    + '<path d="' + path + '" fill="none" stroke="#0e6656" stroke-width="2.4" stroke-linejoin="round"/>'
-    + '<circle cx="' + lastX + '" cy="' + lastY + '" r="3.5" fill="#0e6656" stroke="#fff" stroke-width="1.5"/>'
+    + '<line class="axis-line" x1="' + ml + '" y1="' + baseline + '" x2="' + (width - mr)
+    + '" y2="' + baseline + '"/>'
+    + '<text class="tick" x="' + ml + '" y="' + (height - 10) + '">0</text>'
+    + '<text class="tick" x="' + (width - mr) + '" y="' + (height - 10)
+    + '" text-anchor="end">' + xMax.toLocaleString() + " shots</text>"
+    + '<path class="trace-area" d="' + area + '"/>'
+    + '<path class="trace-path" d="' + path + '"/>'
+    + points
+    + '<circle class="last-dot" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.5"/>'
     + "</svg>";
 }
 
@@ -476,14 +543,14 @@ function render(d) {
   }
 
   const stats = [
-    [primaryLabel, primaryValue, primaryNote],
-    [secondLabel, secondValue, secondNote],
-    ["实际 shots", d.spent.toLocaleString(), "预算 " + budget.toLocaleString() + " shots"],
-    ["预算利用率", pct(d.spent / budget), "独立确认 " + d.final.toLocaleString() + " shots"],
+    { label: primaryLabel, value: primaryValue, note: primaryNote, jump: "#decode", tip: "点击查看独立复测与解码。" },
+    { label: secondLabel, value: secondValue, note: secondNote, jump: "#decode", tip: "点击查看冻结后诊断与测量直方图。" },
+    { label: "实际 shots", value: d.spent.toLocaleString(), note: "预算 " + budget.toLocaleString() + " shots", jump: "#budget", tip: "点击查看逐阶段预算账本。" },
+    { label: "预算利用率", value: pct(d.spent / budget), note: "独立确认 " + d.final.toLocaleString() + " shots", jump: "#budget", tip: "点击查看最终确认与未使用预算。" },
   ];
-  $("stats").innerHTML = stats.map(([label, value, note]) => (
-    '<div class="metric"><small>' + esc(label) + "</small><b>" + esc(value) + "</b><span>"
-    + esc(note) + "</span></div>"
+  $("stats").innerHTML = stats.map((item) => (
+    '<a class="metric" href="' + item.jump + '" data-tip="' + esc(item.tip) + '"><small>'
+    + esc(item.label) + "</small><b>" + esc(item.value) + "</b><span>" + esc(item.note) + "</span></a>"
   )).join("");
 
   downloadLink("download", JSON.stringify(d, null, 2), "design.json");
@@ -503,28 +570,32 @@ function render(d) {
   let budgetParts;
   if (d.costs) {
     budgetParts = [
-      { label: "初始与筛选", value: (costs.initial || 0) + (costs.screen || 0), color: "#0e6656" },
-      { label: "SPSA 扰动", value: (costs["spsa+"] || 0) + (costs["spsa-"] || 0), color: "#3c6f9c" },
-      { label: "M2 复评", value: costs.refine || 0, color: "#5a8a7a" },
-      { label: "最终确认", value: d.final, color: "#a96518" },
-      { label: "未使用", value: Math.max(0, c.budget - d.spent), color: "#d9e0db" },
+      { label: "初始与筛选", value: (costs.initial || 0) + (costs.screen || 0), color: "#1e1e1b" },
+      { label: "SPSA 扰动", value: (costs["spsa+"] || 0) + (costs["spsa-"] || 0), color: "#b83118" },
+      { label: "M2 复评", value: costs.refine || 0, color: "#9b6f1d" },
+      { label: "最终确认", value: d.final, color: "#4a626d" },
+      { label: "未使用", value: Math.max(0, c.budget - d.spent), color: "#cfccc1" },
     ];
   } else {
     budgetParts = [
-      { label: "旧版搜索", value: Math.max(0, d.spent - d.final), color: "#0e6656" },
-      { label: "最终确认", value: d.final, color: "#a96518" },
-      { label: "未使用", value: Math.max(0, c.budget - d.spent), color: "#d9e0db" },
+      { label: "旧版搜索", value: Math.max(0, d.spent - d.final), color: "#1e1e1b" },
+      { label: "最终确认", value: d.final, color: "#4a626d" },
+      { label: "未使用", value: Math.max(0, c.budget - d.spent), color: "#cfccc1" },
     ];
   }
-  $("bars").innerHTML = budgetParts.map((part) => (
-    '<span style="background:' + part.color + ";width:" + Math.max(0, 100 * part.value / budget)
-    + '%" title="' + esc(part.label + " " + part.value + " shots") + '"></span>'
-  )).join("");
-  $("cost").innerHTML = budgetParts.map((part) => (
-    '<div class="budget-row"><i style="background:' + part.color + '"></i><span>' + esc(part.label)
-    + "</span><code>" + part.value.toLocaleString() + "</code><span>"
-    + pct(part.value / budget, 1) + "</span></div>"
-  )).join("");
+  $("bars").innerHTML = budgetParts.map((part) => {
+    const tip = part.label + " · " + part.value.toLocaleString() + " shots · " + pct(part.value / budget, 1);
+    return '<span class="bar-seg" style="background:' + part.color + ";width:"
+      + Math.max(0, 100 * part.value / budget) + '%" data-tip="' + esc(tip) + '"></span>';
+  }).join("");
+  $("cost").innerHTML = budgetParts.map((part) => {
+    const tip = "点击查看搜索轨迹 · " + part.label + " · " + part.value.toLocaleString()
+      + " shots · " + pct(part.value / budget, 1);
+    return '<a class="budget-row" href="#search-traces" data-tip="' + esc(tip)
+      + '"><i style="background:' + part.color + '"></i><span>' + esc(part.label)
+      + "</span><code>" + part.value.toLocaleString() + "</code><span>"
+      + pct(part.value / budget, 1) + "</span></a>";
+  }).join("");
   write("used", "预算上限 " + budget.toLocaleString() + " shots · 独立确认 " + d.final.toLocaleString() + " shots");
 
   $("graph").replaceChildren();
@@ -596,7 +667,9 @@ function render(d) {
           : null;
         const row = document.createElement("div");
         row.className = "hist-row";
-        row.title = count + " / " + total + " shots" + (target != null ? " · 目标 " + pct(target) : "");
+        row.dataset.tip = count + " / " + total + " shots" + (target != null ? " · 目标 " + pct(target) : "")
+          + (/^[01]+$/.test(bits) ? " · 点击复制比特串" : "");
+        if (/^[01]+$/.test(bits)) row.dataset.copyBits = bits;
         row.innerHTML = "<code>" + esc(bits + (target != null ? " / " + pct(target) : "")) + "</code>"
           + '<span class="hist-track"><i style="width:'
           + (total ? Math.max(0, 100 * count / total) : 0) + '%"></i>'
@@ -617,7 +690,7 @@ function render(d) {
     if (Array.isArray(d.target)) {
       const legend = document.createElement("p");
       legend.className = "panel-note";
-      legend.textContent = "橙色刻度为目标分布的概率；只列出目标非零的基态。";
+      legend.textContent = "锈红短竖线为目标分布的概率；只列出目标非零的基态。";
       $("histogram").append(legend);
     }
   }
@@ -649,13 +722,14 @@ function render(d) {
       const base = d.groups?.[index] || (kind === "state" ? "projection" : "Z".repeat(c.n));
       return { id, base, sums, final, total: Object.values(sums).reduce((sum, value) => sum + value, 0) };
     });
-    // 初始与筛选合并显示。
-    const tableRows = rows.map((row) => (
-      "<tr><td>" + esc(row.id) + "</td><td>" + esc(row.base) + "</td>"
-      + [row.sums.initial + row.sums.screen, row.sums.spsa, row.sums.refine, row.sums.final]
-        .map((value) => '<td class="num">' + (events.length || value ? value.toLocaleString() : "—") + "</td>").join("")
-      + '<td class="num">' + row.total.toLocaleString() + "</td></tr>"
-    )).join("");
+    const tableRows = rows.map((row) => {
+      const tip = "测量组 " + row.id + " · 基组 " + row.base + " · 合计 " + row.total.toLocaleString()
+        + " shots · 最终确认 " + row.final.toLocaleString();
+      return '<tr data-tip="' + esc(tip) + '"><td>' + esc(row.id) + "</td><td>" + esc(row.base) + "</td>"
+        + [row.sums.initial + row.sums.screen, row.sums.spsa, row.sums.refine, row.sums.final]
+          .map((value) => '<td class="num">' + (events.length || value ? value.toLocaleString() : "—") + "</td>").join("")
+        + '<td class="num">' + row.total.toLocaleString() + "</td></tr>";
+    }).join("");
     const totalRow = "<tr><td><strong>合计</strong></td><td>—</td>"
       + [totals.initial + totals.screen, totals.spsa, totals.refine, totals.final]
         .map((value) => '<td class="num"><strong>' + value.toLocaleString() + "</strong></td>").join("")
@@ -675,14 +749,17 @@ function render(d) {
   const plusEvents = events.filter((event) => event.purpose === "spsa+");
   const minusEvents = events.filter((event) => event.purpose === "spsa-");
   const pairs = Math.min(plusEvents.length, minusEvents.length);
+  spsaPairRows = Array.from({ length: pairs }, (_, i) => ({ plus: plusEvents[i], minus: minusEvents[i] }));
+  const spsaToggle = $("spsa-toggle");
   if (!pairs) {
     $("spsa").innerHTML = '<p class="empty-state">本次线路没有旋转门，或旧版记录未保存扰动信号。</p>';
+    write("spsa-count", "无旋转门");
+    spsaToggle.hidden = true;
   } else {
-    const recentPairs = Math.min(pairs, 18);
+    const recentPairs = showAllSpsa ? pairs : Math.min(pairs, 18);
     let rows = "";
     for (let i = pairs - 1; i >= pairs - recentPairs; i--) {
-      const plus = plusEvents[i];
-      const minus = minusEvents[i];
+      const { plus, minus } = spsaPairRows[i];
       const step = plus.spsa_step ?? i + 1;
       const difference = plus.spsa_difference ?? (plus.score - minus.score);
       const shots = Object.values(plus.allocation || {}).reduce((a, b) => a + b, 0)
@@ -690,7 +767,10 @@ function render(d) {
       const rates = plus.spsa_perturbation != null || plus.spsa_gain != null
         ? "c=" + fmt(plus.spsa_perturbation, 4) + " / a=" + fmt(plus.spsa_gain, 4)
         : "—";
-      rows += "<tr><td>" + esc(plus.stream ?? "—") + "</td><td>" + step + '</td><td class="num">' + fmt(plus.score)
+      const tip = "点击查看 SPSA 步 " + step + " 的正负扰动详情 · 得分差 " + fmt(difference)
+        + " · 合计 " + shots.toLocaleString() + " shots";
+      rows += '<tr class="inspect-row" tabindex="0" data-pair="' + i + '" data-tip="' + esc(tip)
+        + '"><td>' + esc(plus.stream ?? "—") + "</td><td>" + step + '</td><td class="num">' + fmt(plus.score)
         + '</td><td class="num">' + fmt(minus.score)
         + '</td><td class="num ' + (difference >= 0 ? "signal-positive" : "signal-negative") + '">'
         + (difference >= 0 ? "+" : "") + fmt(difference)
@@ -703,12 +783,21 @@ function render(d) {
       + '<p class="panel-note">最近 ' + recentPairs + " 步"
       + (pairs > recentPairs ? "（共 " + pairs + " 步）" : "")
       + "，倒序显示。完整逐事件数据可下载结果 JSON。</p>";
+    write("spsa-count", recentPairs + " / " + pairs + " 步");
+    spsaToggle.hidden = pairs <= 18;
+    spsaToggle.textContent = showAllSpsa ? "收起" : "显示全部";
   }
 
-  const recent = events.slice(-18).reverse();
-  if (!recent.length) {
+  const eventCount = events.length;
+  const eventsToggle = $("events-toggle");
+  if (!eventCount) {
     $("events").innerHTML = '<p class="empty-state">这份记录没有逐事件预算数据。</p>';
+    write("events-count", "无事件");
+    eventsToggle.hidden = true;
   } else {
+    const recentCount = showAllEvents ? eventCount : Math.min(eventCount, 18);
+    const recent = events.map((event, index) => ({ event, index }))
+      .slice(eventCount - recentCount).reverse();
     const stage = {
       initial: ["初始", "stage-search"],
       "spsa+": ["SPSA +", "stage-spsa"],
@@ -718,60 +807,104 @@ function render(d) {
       final: ["最终确认", "stage-final"],
     };
     const decision = { eliminated: "淘汰", ranking: "保留" };
-    const rows = recent.map((event) => {
+    const rows = recent.map(({ event, index }) => {
       const [label, className] = stage[event.purpose] || [event.purpose, ""];
       const allocation = Object.entries(event.allocation || {})
         .map(([key, value]) => key + ": " + value)
         .join(" · ");
       const shots = Object.values(event.allocation || {}).reduce((sum, value) => sum + value, 0);
-      return "<tr><td>" + esc(event.stream ?? "—") + "</td><td>"
+      const tip = "点击查看事件 #" + index + " 的完整 JSON · 分配 " + (allocation || "—");
+      return '<tr class="inspect-row" tabindex="0" data-event="' + index + '" data-tip="' + esc(tip)
+        + '"><td>' + esc(event.stream ?? "—") + "</td><td>"
         + '<span class="stage-label ' + className + '">' + esc(label) + "</span>"
-        + '</td><td class="num" title="统一最大化目标得分">' + (event.score != null ? fmt(event.score) : "—")
+        + '</td><td class="num">' + (event.score != null ? fmt(event.score) : "—")
         + '</td><td class="num">' + (event.radius != null ? fmt(event.radius) : "—")
-        + '</td><td class="num" title="' + esc(allocation) + '">' + shots.toLocaleString()
+        + '</td><td class="num">' + shots.toLocaleString()
         + '</td><td class="num">' + esc(event.spent?.toLocaleString?.() ?? "—")
         + '</td><td>' + esc(decision[event.decision] || "—") + "</td></tr>";
     }).join("");
     $("events").innerHTML = '<div class="table-scroll"><table class="data-table"><thead><tr>'
       + "<th>流</th><th>阶段</th><th>得分</th><th>半径</th><th>本组 shots</th><th>累计</th><th>决策</th>"
       + "</tr></thead><tbody>" + rows + "</tbody></table></div>"
-      + '<p class="panel-note">最近 ' + recent.length + ' 条，倒序显示。得分是统一最大化目标；能量类主指标见上方曲线。</p>';
+      + '<p class="panel-note">最近 ' + recentCount + ' 条，倒序显示。得分是统一最大化目标；能量类主指标见上方曲线。</p>';
+    write("events-count", recentCount + " / " + eventCount + " 条");
+    eventsToggle.hidden = eventCount <= 18;
+    eventsToggle.textContent = showAllEvents ? "收起" : "显示全部";
   }
+}
+
+function renderHistory() {
+  const filter = $("history-filter").value.trim().toLowerCase();
+  const filtered = historyRows.filter((row) => {
+    if (!filter) return true;
+    return [row.title, row.id, row.engine, row.demo ? "demo" : null]
+      .filter(Boolean).join(" ").toLowerCase().includes(filter);
+  });
+  const shown = showAllHistory ? filtered : filtered.slice(0, 30);
+  const toggle = $("history-toggle");
+  toggle.hidden = filtered.length <= 30;
+  toggle.textContent = showAllHistory ? "收起" : "显示全部";
+  const suffix = filter
+    ? " · 筛选后 " + filtered.length + " 条"
+    : "";
+  write(
+    "run-count",
+    "共 " + historyRows.length + " 条记录" + suffix
+    + (filtered.length > shown.length ? " · 表格显示最近 " + shown.length + " 条" : "")
+  );
+  if (!historyRows.length) {
+    $("history-table").innerHTML = '<p class="empty-state">暂无记录。</p>';
+    return;
+  }
+  if (!shown.length) {
+    $("history-table").innerHTML = '<p class="empty-state">没有符合过滤条件的记录。</p>';
+    return;
+  }
+  const rowsHtml = shown.map((row) => {
+    const value = row.confirmed == null
+      ? "—"
+      : (["state", "distribution"].includes(row.kind) ? pct(row.confirmed) : fmt(row.confirmed));
+    return '<tr class="inspect-row" tabindex="0" data-history-id="' + esc(row.id) + '" data-tip="'
+      + esc("点击查看记录 " + row.id + " · " + (row.title || "")) + '"><td><strong>'
+      + esc(row.title || row.id) + '</strong><br><span class="meta">' + esc(row.id)
+      + (row.demo ? ' · <span class="tag tag-muted history-demo">样例</span>' : "")
+      + '</span></td><td>' + esc(row.engine || "—") + '</td><td class="num">'
+      + (row.spent != null ? row.spent.toLocaleString() : "—")
+      + (row.budget != null ? " / " + row.budget.toLocaleString() : "")
+      + '</td><td class="num">' + esc(value) + '</td><td class="num">' + clock(row.seconds)
+      + '</td><td><button type="button" class="text-button row-link" data-id="' + esc(row.id)
+      + '">查看</button></td></tr>';
+  }).join("");
+  $("history-table").innerHTML = '<div class="table-scroll"><table class="data-table"><thead><tr>'
+    + "<th>记录</th><th>方法</th><th>shots</th><th>确认值</th><th>用时</th><th></th>"
+    + "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>";
 }
 
 function populateHistory(rows) {
   const select = $("history");
   select.replaceChildren();
-  if (!rows.length) {
+  historyRows = Array.isArray(rows) ? rows : [];
+  if (!historyRows.length) {
     select.append(new Option("暂无记录", ""));
-    write("history-table", "");
-    write("run-count", "暂无记录");
+    renderHistory();
     return;
   }
-  for (const row of rows) {
+  for (const row of historyRows) {
     const label = (row.demo ? "样例 · " : "") + (row.title || row.id)
       + (!row.demo && row.engine ? " · " + row.engine : "");
     select.append(new Option(label, row.id));
   }
-  const shown = rows.slice(0, 30);
-  write("run-count", "共 " + rows.length + " 条记录" + (rows.length > shown.length
-    ? " · 表格显示最近 " + shown.length + " 条"
-    : ""));
-  const rowsHtml = shown.map((row) => {
-    const value = row.confirmed == null
-      ? "—"
-      : (["state", "distribution"].includes(row.kind) ? pct(row.confirmed) : fmt(row.confirmed));
-    return "<tr><td><strong>" + esc(row.title || row.id) + "</strong><br><span class=\"meta\">"
-      + esc(row.id) + (row.demo ? ' · <span class="tag tag-muted history-demo">样例</span>' : "")
-      + '</span></td><td>' + esc(row.engine || "—") + '</td><td class="num">'
-      + (row.spent != null ? row.spent.toLocaleString() : "—")
-      + (row.budget != null ? " / " + row.budget.toLocaleString() : "")
-      + '</td><td class="num">' + esc(value) + '</td><td class="num">' + clock(row.seconds)
-      + '</td><td><button type="button" class="button" data-id="' + esc(row.id) + '">查看</button></td></tr>';
-  }).join("");
-  $("history-table").innerHTML = '<div class="table-scroll"><table class="data-table"><thead><tr>'
-    + "<th>记录</th><th>方法</th><th>shots</th><th>确认值</th><th>用时</th><th></th>"
-    + "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>";
+  renderHistory();
+}
+
+function setHistoryUrl(id) {
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("task", id);
+    window.history.replaceState(null, "", url);
+  } catch {
+    /* file:// 或受限上下文下保持 URL 不变 */
+  }
 }
 
 async function select(id, reuse = false) {
@@ -784,14 +917,165 @@ async function select(id, reuse = false) {
   const demo = id.startsWith("demo-") ? id.slice(5) : "";
   const preset = [...$("preset").options].some((option) => option.value === demo) ? demo : "";
   $("preset").value = preset;
+  setHistoryUrl(id);
 }
 
 async function refresh(id, reuse = false) {
   const rows = await api("/api/history");
   populateHistory(rows);
   const fallback = rows.find((row) => row.id === "demo-maxcut6")?.id || rows[0]?.id;
-  const chosen = id || fallback;
+  const chosen = rows.some((row) => row.id === id) ? id : fallback;
   if (chosen) await select(chosen, reuse);
+}
+
+function kv(rows) {
+  return '<dl class="kv">' + rows.map(([label, value]) => (
+    "<dt>" + esc(label) + "</dt><dd>" + esc(value) + "</dd>"
+  )).join("") + "</dl>";
+}
+
+function openInspector(titleText, body, payload) {
+  write("inspector-title", titleText);
+  $("inspector-body").innerHTML = body;
+  inspectorPayload = JSON.stringify(payload, null, 2);
+  $("inspector").showModal();
+}
+
+function openEventInspector(index) {
+  const event = current?.events?.[index];
+  if (!event) return;
+  const allocation = Object.entries(event.allocation || {}).map(([key, value]) => key + ": " + value).join(" · ");
+  const rows = [
+    ["流", event.stream ?? "—"],
+    ["阶段", PURPOSE[event.purpose] || event.purpose || "—"],
+    ["得分", event.score != null ? fmt(event.score) : "—"],
+    ["半径", event.radius != null ? fmt(event.radius) : "—"],
+    ["本组 shots", Object.values(event.allocation || {}).reduce((sum, value) => sum + value, 0).toLocaleString()],
+    ["累计", event.spent?.toLocaleString?.() ?? "—"],
+    ["分配", allocation || "—"],
+    ["决策", event.decision || "—"],
+  ];
+  if (event.spsa_step != null) {
+    rows.push(["SPSA 步", event.spsa_step]);
+    rows.push(["扰动 / 增益", "c=" + fmt(event.spsa_perturbation, 4) + " / a=" + fmt(event.spsa_gain, 4)]);
+    rows.push(["梯度范数", event.gradient_norm != null ? fmt(event.gradient_norm) : "—"]);
+  }
+  const body = kv(rows) + '<pre class="inspector-json">' + esc(JSON.stringify(event, null, 2)) + "</pre>";
+  openInspector(
+    "事件 #" + index + " · " + (PURPOSE[event.purpose] || event.purpose || "记录"),
+    body,
+    event
+  );
+}
+
+function openPairInspector(index) {
+  const pair = spsaPairRows[index];
+  if (!pair) return;
+  const { plus, minus } = pair;
+  const step = plus.spsa_step ?? index + 1;
+  const difference = plus.spsa_difference ?? (plus.score - minus.score);
+  const body = kv([
+    ["SPSA 步", step],
+    ["score +", fmt(plus.score)],
+    ["score −", fmt(minus.score)],
+    ["Δscore", (difference >= 0 ? "+" : "") + fmt(difference)],
+    ["扰动 / 增益", "c=" + fmt(plus.spsa_perturbation, 4) + " / a=" + fmt(plus.spsa_gain, 4)],
+  ]) + '<pre class="inspector-json">' + esc(JSON.stringify({ plus, minus }, null, 2)) + "</pre>";
+  openInspector("SPSA 步 " + step + " · 正负扰动", body, { plus, minus });
+}
+
+function openGateInspector(index) {
+  const gate = current?.gates?.[index];
+  if (!gate) return;
+  const [name, a, b] = gate;
+  const two = TWO.has(name);
+  const rows = [
+    ["门", name.toUpperCase()],
+    ["目标比特", "q" + a + (two ? " + q" + b : "")],
+    ["说明", GATE_HINTS[name] || "单比特变换"],
+    ["结果中的编号", "#" + index],
+  ];
+  if (!two && typeof b === "number") rows.push(["旋转角", fmt(b, 6) + " rad"]);
+  const body = kv(rows) + '<pre class="inspector-json">' + esc(JSON.stringify(gate, null, 2)) + "</pre>";
+  openInspector("门 " + name.toUpperCase() + " · q" + a + (two ? "+q" + b : ""), body, gate);
+}
+
+function openNodeInspector(index) {
+  const bits = current?.bits;
+  if (!bits || index < 0 || index >= bits.length) return;
+  const incident = (current.edges || []).filter(([a, b]) => a === index || b === index);
+  const crossing = incident.filter(([a, b]) => bits[a] !== bits[b]).length;
+  const neighbors = incident.map(([a, b, weight]) => {
+    const other = a === index ? b : a;
+    return other + " (权重 " + weight + ")";
+  }).join(" · ");
+  const body = kv([
+    ["比特", "q" + index],
+    ["当前值", bits[index]],
+    ["邻接比特", neighbors || "—"],
+    ["跨组边数", crossing],
+  ]) + '<pre class="inspector-json">' + esc(JSON.stringify({
+    qubit: index, bit: bits[index], neighbors: incident,
+  }, null, 2)) + "</pre>";
+  openInspector("比特 q" + index + " · 当前值 " + bits[index], body, { qubit: index, bit: bits[index], neighbors: incident });
+}
+
+function initSectionNav() {
+  const links = [...document.querySelectorAll(".section-nav a")];
+  if (!links.length) return;
+  links[0].classList.add("is-active");
+  if (!("IntersectionObserver" in window)) return;
+  const targets = links.map((link) => document.querySelector(link.getAttribute("href"))).filter(Boolean);
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const id = "#" + entry.target.id;
+      for (const link of links) link.classList.toggle("is-active", link.getAttribute("href") === id);
+    }
+  }, { rootMargin: "-130px 0px -65% 0px", threshold: 0 });
+  for (const target of targets) observer.observe(target);
+}
+
+function initTooltip() {
+  const tooltip = $("tooltip");
+  let target = null;
+  const place = (x, y) => {
+    const pad = 12;
+    const w = tooltip.offsetWidth;
+    const h = tooltip.offsetHeight;
+    let left = x + 16;
+    let top = y + 18;
+    if (left + w > window.innerWidth - pad) left = x - w - 16;
+    if (top + h > window.innerHeight - pad) top = y - h - 16;
+    tooltip.style.left = Math.max(pad, left) + "px";
+    tooltip.style.top = Math.max(pad, top) + "px";
+  };
+  const show = (node, x, y) => {
+    const text = node?.dataset?.tip;
+    if (!text) { hide(); return; }
+    target = node;
+    tooltip.textContent = text;
+    tooltip.hidden = false;
+    place(x, y);
+  };
+  const hide = () => {
+    target = null;
+    tooltip.hidden = true;
+  };
+  document.addEventListener("pointermove", (event) => {
+    const node = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
+    if (node) show(node, event.clientX, event.clientY);
+    else if (target) hide();
+  });
+  document.addEventListener("pointerleave", hide);
+  document.addEventListener("focusin", (event) => {
+    const node = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    show(node, rect.left + Math.min(rect.width / 2, 160), rect.bottom + 3);
+  });
+  document.addEventListener("focusout", hide);
+  window.addEventListener("scroll", hide, { passive: true });
 }
 
 $("form").addEventListener("submit", async (event) => {
@@ -846,9 +1130,33 @@ $("restore").addEventListener("click", () => {
   $("preset").value = "";
   write("status", "已复用这次配置，尚未重新运行。");
 });
+$("copy-link").addEventListener("click", () => {
+  copyText(location.href).then(() => toast("已复制当前记录链接")).catch((error) => toast(error.message));
+});
 $("edit").addEventListener("click", () => openEdit(false));
 $("agent").addEventListener("click", () => openEdit(true));
 $("close").addEventListener("click", () => $("editor").close());
+$("inspector-close").addEventListener("click", () => $("inspector").close());
+$("inspector-copy").addEventListener("click", () => {
+  if (!inspectorPayload) return;
+  copyText(inspectorPayload).then(() => toast("已复制完整事件 JSON")).catch((error) => toast(error.message));
+});
+$("inspector").addEventListener("click", (event) => {
+  if (event.target === $("inspector")) $("inspector").close();
+});
+$("spsa-toggle").addEventListener("click", () => {
+  showAllSpsa = !showAllSpsa;
+  if (current) render(current);
+});
+$("events-toggle").addEventListener("click", () => {
+  showAllEvents = !showAllEvents;
+  if (current) render(current);
+});
+$("history-toggle").addEventListener("click", () => {
+  showAllHistory = !showAllHistory;
+  renderHistory();
+});
+$("history-filter").addEventListener("input", renderHistory);
 $("provider").addEventListener("change", () => {
   $("credentials").hidden = $("provider").value === "codex";
   $("key").value = "";
@@ -930,9 +1238,62 @@ $("upload").addEventListener("change", async () => {
     $("upload").value = "";
   }
 });
-$("history-table").addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-id]");
-  if (button) select(button.dataset.id).catch(statusMsg);
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+
+  const copyButton = target.closest("[data-copy='qasm']");
+  if (copyButton) {
+    copyText(current?.qasm || "").then(() => toast("已复制 QASM")).catch((error) => toast(error.message));
+    return;
+  }
+  const bitsRow = target.closest("[data-copy-bits]");
+  if (bitsRow) {
+    copyText(bitsRow.dataset.copyBits).then(() => toast("已复制比特串 " + bitsRow.dataset.copyBits))
+      .catch((error) => toast(error.message));
+    return;
+  }
+  const eventRow = target.closest("[data-event]");
+  if (eventRow) {
+    openEventInspector(Number(eventRow.dataset.event));
+    return;
+  }
+  const pairRow = target.closest("[data-pair]");
+  if (pairRow) {
+    openPairInspector(Number(pairRow.dataset.pair));
+    return;
+  }
+  const gate = target.closest("[data-gate]");
+  if (gate) {
+    openGateInspector(Number(gate.dataset.gate));
+    return;
+  }
+  const node = target.closest("[data-node]");
+  if (node) {
+    openNodeInspector(Number(node.dataset.node));
+    return;
+  }
+  const historyRow = target.closest("[data-history-id]");
+  if (historyRow) {
+    select(historyRow.dataset.historyId).catch(statusMsg);
+  }
 });
 
-refresh("demo-maxcut6", true).catch(statusMsg);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const target = event.target instanceof Element ? event.target : null;
+  const actionable = target?.closest("[data-event],[data-pair],[data-gate],[data-node],[data-history-id]");
+  if (!actionable) return;
+  if (target.closest("button, a, input, select, textarea")) return;
+  event.preventDefault();
+  actionable.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+});
+
+const initialTask = new URLSearchParams(location.search).get("task");
+const initialPromise = initialTask
+  ? refresh(initialTask, initialTask.startsWith("demo-"))
+  : refresh("demo-maxcut6", true);
+initTooltip();
+initSectionNav();
+initialPromise.catch(statusMsg);
