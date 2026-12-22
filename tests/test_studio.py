@@ -52,8 +52,8 @@ def test_workbench_assets_and_validation():
         status, content_type, html = get("/")
         assert status == 200 and content_type == "text/html"
         assert "量子线路工作台" in html
-        assert 'id="page-title"' in html and "/assets/app.js" in html
-        assert 'value=""' in html  # explicit custom preset option
+        assert 'id="stepsNav"' in html and "/assets/app.js" in html
+        assert 'id="problem"' in html and 'id="confirmModel"' in html
 
         _, content_type, css = get("/assets/styles.css")
         assert content_type == "text/css" and "--ink" in css

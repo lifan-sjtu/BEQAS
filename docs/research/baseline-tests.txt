@@ -1,0 +1,51 @@
+...................F...........                                          [100%]
+================================== FAILURES ===================================
+____________________ test_workbench_assets_and_validation _____________________
+
+    def test_workbench_assets_and_validation():
+        from experiments import studio
+    
+        handler = type("QuietStudioHandler", (QuietHandler, studio.Handler), {})
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+    
+        def get(path):
+            with urllib.request.urlopen(base + path) as response:
+                return response.status, response.headers.get_content_type(), response.read().decode()
+    
+        def post(path, body, *, origin=None, content_type="application/json"):
+            headers = {"Content-Type": content_type}
+            if origin is not None:
+                headers["Origin"] = origin
+            request = urllib.request.Request(
+                base + path, data=json.dumps(body).encode(), headers=headers, method="POST"
+            )
+            try:
+                with urllib.request.urlopen(request) as response:
+                    return response.status, response.read().decode()
+            except urllib.error.HTTPError as error:
+                return error.code, error.read().decode()
+    
+        task = {
+            "version": 2,
+            "n_qubits": 2,
+            "objective": {
+                "type": "hamiltonian",
+                "terms": [[1, "ZI"], [-1, "IX"]],
+                "direction": "min",
+                "offset": 0,
+            },
+        }
+        try:
+            status, content_type, html = get("/")
+            assert status == 200 and content_type == "text/html"
+            assert "量子线路工作台" in html
+>           assert 'id="page-title"' in html and "/assets/app.js" in html
+E           assert ('id="page-title"' in '<!doctype html>\r\n<html lang="zh-CN">\r\n<head>\r\n  <meta charset="utf-8">\r\n  <meta name="viewport" content="widt...hidden></div>\r\n\r\n<noscript><p class="noscript">此工作台需要 JavaScript 来渲染实验结果。</p></noscript>\r\n</body>\r\n</html>\r\n')
+
+tests\test_studio.py:55: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_studio.py::test_workbench_assets_and_validation - assert ('...
+1 failed, 30 passed in 32.15s
