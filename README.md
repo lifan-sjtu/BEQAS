@@ -1,5 +1,31 @@
 # BEQAS
 
+## 核心算法研究分支
+
+从 `8648889` 冻结的工作台算法另开研究路径，保留原基线。当前完整策略没有在三比特 Ising 配对实验中表现出稳定优势。见[基线审计](docs/baseline_audit.md)、[算法设计](docs/research/design.md)、[实验报告与失败案例](docs/research/analysis.md)、[配置](configs/research.json)和[测试记录](docs/research/tests.txt)。
+
+在仓库根目录使用 deqas。下面的命令用新求解器运行一次能量任务，结果文件夹必须尚不存在。
+
+```powershell
+conda activate deqas
+python -m experiments.joint examples/pauli/task.json examples/pauli/resources.json results/research-pauli --optimizer adam
+```
+
+使用 `--optimizer spsa` 进行累计 SPSA 训练，`--method full` 使用在线策略，`--noise 0.005` 启用模拟信道。分布目标仅支持 SPSA 类优化。输出 run.json 保存候选参数、动作与计费日志，学习模式另存 online.pt。使用 `experiments.solve_task` 或工作台仍运行基线。
+
+复现实验建议使用干净的分支副本。配对实验为防止覆盖已有记录，在新目录运行。要重新生成报告，先归档副本中 docs/research/paired，再把命令中的 results/paired-replay 改为 docs/research/paired。其余脚本默认更新 docs/research 下的相应产物。
+
+```powershell
+python -m pytest -q
+python -m experiments.audit_baseline
+python -m experiments.fixed_training
+python -m experiments.variance
+python -m experiments.paired_research results/paired-replay
+python -m experiments.noise_sweep
+python -m experiments.coverage
+python -m experiments.research_report
+```
+
 ## 统一量子线路工作台
 
 在项目根目录激活 deqas，运行 `python -m experiments.studio`，访问 [本地工作台](http://127.0.0.1:8765/tasks)。

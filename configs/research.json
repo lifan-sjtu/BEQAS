@@ -1,0 +1,12 @@
+{
+  "base": "8648889e2c3fc99083788732c6145e08a884ffb9",
+  "seeds": [0,1,2,3,4,5,6,7,8,9],
+  "methods": ["full","fixed","random","evolution","adapt","dynamic","policy","no_probe","no_policy","static","reset_state","no_extra","frozen"],
+  "batch": 128,
+  "settings": {
+    "initial":"000","gates":["ry","rz","cx"],"edges":[[0,1],[1,0],[1,2],[2,1]],
+    "budget":10240,"steps":1,"depth":6,"limit":4
+  },
+  "task":{"version":2,"n_qubits":3,"objective":{"type":"hamiltonian","direction":"min","offset":0,
+    "terms":[[-1,"ZZI"],[-1,"IZZ"],[-0.7,"XII"],[-0.7,"IXI"],[-0.7,"IIX"]]}}
+}
