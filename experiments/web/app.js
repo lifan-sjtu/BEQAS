@@ -443,20 +443,6 @@ function drawChart(d, sign, kind) {
     marks += '<text class="tick" x="' + (ml - 8) + '" y="' + (py + 4)
       + '" text-anchor="end">' + fmt(value, 3) + "</text>";
   }
-  const sampleEvery = Math.max(1, Math.ceil(trace.length / 24));
-  const sampled = [];
-  for (let i = 0; i < trace.length; i += sampleEvery) sampled.push(i);
-  if (sampled[sampled.length - 1] !== trace.length - 1) sampled.push(trace.length - 1);
-  const points = sampled.map((index) => {
-    const [x, y] = coords[index];
-    const [used, score] = trace[index];
-    return '<circle class="chart-point" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1)
-      + '" r="5" tabindex="0" data-tip="' + esc(
-        "选优记录 " + (index + 1) + " / " + trace.length + " · 累计 " + used.toLocaleString()
-        + " shots · 得分 " + fmt(score, 5)
-      ) + '"/>';
-  }).join("");
-  const last = coords[coords.length - 1];
   const metric = ({ state: "投影保真度 ↑", distribution: "分布相似度 ↑" }[kind])
     || ((d.config?.task?.objective?.direction === "min") ? "能量 ↓" : "能量 ↑");
   write("metric", metric);
@@ -469,9 +455,41 @@ function drawChart(d, sign, kind) {
     + '" text-anchor="end">' + xMax.toLocaleString() + " shots</text>"
     + '<path class="trace-area" d="' + area + '"/>'
     + '<path class="trace-path" d="' + path + '"/>'
-    + points
-    + '<circle class="last-dot" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.5"/>'
-    + "</svg>";
+    + '<line class="cursor-line" y1="' + mt + '" y2="' + baseline + '"/>'
+    + '<circle class="last-dot" r="4"/></svg>'
+    + '<div class="probe"><output></output><a href="#search-traces">查看测量明细</a></div>'
+    + '<input type="range" min="1" max="' + trace.length + '" aria-label="选优记录">'
+    + '<small>悬停预览，点击固定读数。拖动滑块或按左右键逐条查看。</small>';
+  const chart = $("chart");
+  const svg = chart.querySelector("svg");
+  const slider = chart.querySelector("input");
+  const cursor = svg.querySelector(".cursor-line");
+  const dot = svg.querySelector(".last-dot");
+  function show(i) {
+    const [x, y] = coords[i];
+    cursor.setAttribute("x1", x);
+    cursor.setAttribute("x2", x);
+    dot.setAttribute("cx", x);
+    dot.setAttribute("cy", y);
+    const label = (i + 1) + "/" + trace.length + " · " + trace[i][0].toLocaleString()
+      + " shots · " + metric + " " + fmt(values[i], 5);
+    chart.querySelector("output").textContent = label;
+    return label;
+  }
+  function selectPoint(i) {
+    slider.value = i + 1;
+    slider.setAttribute("aria-valuetext", show(i));
+  }
+  function nearest(event) {
+    const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
+    return coords.reduce((best, point, i) =>
+      Math.abs(point[0] - x) < Math.abs(coords[best][0] - x) ? i : best, 0);
+  }
+  svg.onpointermove = event => show(nearest(event));
+  svg.onpointerleave = () => show(slider.value - 1);
+  svg.onclick = event => selectPoint(nearest(event));
+  slider.oninput = () => selectPoint(slider.value - 1);
+  selectPoint(trace.length - 1);
 }
 
 function render(d) {
@@ -545,8 +563,8 @@ function render(d) {
   const stats = [
     { label: primaryLabel, value: primaryValue, note: primaryNote, jump: "#decode", tip: "点击查看独立复测与解码。" },
     { label: secondLabel, value: secondValue, note: secondNote, jump: "#decode", tip: "点击查看冻结后诊断与测量直方图。" },
-    { label: "实际 shots", value: d.spent.toLocaleString(), note: "预算 " + budget.toLocaleString() + " shots", jump: "#budget", tip: "点击查看逐阶段预算账本。" },
-    { label: "预算利用率", value: pct(d.spent / budget), note: "独立确认 " + d.final.toLocaleString() + " shots", jump: "#budget", tip: "点击查看最终确认与未使用预算。" },
+    { label: "实际 shots", value: d.spent.toLocaleString(), note: "预算 " + budget.toLocaleString() + " shots", jump: "#ledger", tip: "点击查看逐阶段预算账本。" },
+    { label: "预算利用率", value: pct(d.spent / budget), note: "独立确认 " + d.final.toLocaleString() + " shots", jump: "#ledger", tip: "点击查看最终确认与未使用预算。" },
   ];
   $("stats").innerHTML = stats.map((item) => (
     '<a class="metric" href="' + item.jump + '" data-tip="' + esc(item.tip) + '"><small>'
