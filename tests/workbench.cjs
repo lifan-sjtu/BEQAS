@@ -74,7 +74,7 @@ const { chromium } = require("playwright-core"),
       await p.keyboard.press("Escape");
     }
     console.log("touch OK");
-    await p.click('a[href="#configuration"]');
+    await p.click('[data-step="2"]');
     await p.waitForTimeout(800);
     assert((await l("#configuration").boundingBox()).y < 820);
     await p.setViewportSize({ width: 1360, height: 900 });
@@ -87,7 +87,7 @@ const { chromium } = require("playwright-core"),
     await p.click("#expand");
     await p.click("#smaller");
     await p.click("#fit");
-    await p.click('a[href="#convergence"]');
+    await p.click('#analysisPanel > summary');
     await p.waitForTimeout(750);
     const curve = l("#chart svg");
     await curve.hover({ position: { x: 65, y: 50 } });

@@ -29,18 +29,23 @@ const { chromium } = require("playwright-core"),
   try {
     await p.goto("http://127.0.0.1:8765/tasks?task=demo-bell");
     await l(".gate").waitFor();
-    const orig = await l("#qasm").getAttribute("href");
     await p.click("#mode");
+    const orig = await l("#qasm").getAttribute("href");
+
     assert.equal((await ready())[0], 1);
     const wire = async (i) => p.locator("#circuit .wire").nth(i).boundingBox();
     await drag('[data-add="ry"]', await wire(0));
     assert.deepEqual(await ready(), [0.5, 3, 3, 1]);
     await p.mouse.move(5, 5);
-    if (process.env.BEQAS_SCREENSHOT) await p.screenshot({path: "docs/workbench.png"});
+    if (process.env.BEQAS_SCREENSHOT)
+      await p.screenshot({ path: "docs/workbench.png" });
     const download = p.waitForEvent("download");
     await p.click("#draftFile");
     const file = await download;
-    assert.match(require("node:fs").readFileSync(await file.path(), "utf8"), /ry\(1\.57079.*q\[0\];/);
+    assert.match(
+      require("node:fs").readFileSync(await file.path(), "utf8"),
+      /ry\(1\.57079.*q\[0\];/,
+    );
     await l('[data-gate="2"]').click();
     await p.fill("#theta", "3.141592653589793");
     await p.click("#editGate button");
@@ -61,9 +66,27 @@ const { chromium } = require("playwright-core"),
     await p.click("#removeGate");
     assert.equal((await ready())[1], 2);
     await p.click('[data-add="h"]');
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator(".insert-point").count(), 0);
+    await p.click('[data-add="h"]');
+    await p.locator(".insert-point").nth(1).click();
+    assert.match(await l('[data-gate="2"]').getAttribute("aria-label"), /q1/);
     assert.equal((await ready())[1], 3);
     await p.click("#resetDraft");
     assert.equal((await ready())[1], 2);
+    await p.click('[data-add="cx"]');
+    await p.locator(".insert-point").nth(1).click();
+    assert.equal(await p.locator(".insert-point").count(), 1);
+    await p.click(".insert-point");
+    assert.equal((await ready())[3], 2);
+    await p.selectOption("#history", "demo-maxcut6");
+    await p.waitForURL(/task=demo-maxcut6/);
+    await p.selectOption("#history", "demo-bell");
+    await p.waitForURL(/task=demo-bell/);
+    await p.click("#mode");
+    assert.equal((await ready())[3], 2);
+    await p.click("#undo");
+    await ready();
     await p.click(".gate-two .target");
     await p.selectOption("#wireB", "0");
     await p.click("#editGate button");
@@ -73,6 +96,7 @@ const { chromium } = require("playwright-core"),
       await p.goto("http://127.0.0.1:8765/tasks?task=demo-" + task);
       await l(".gate").waitFor();
       await p.click("#mode");
+
       await ready();
     }
     assert.equal(errors.length, 0);

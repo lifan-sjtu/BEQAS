@@ -680,3 +680,66 @@ body:has(.expanded.circuit-section) { overflow: hidden; }
  .circuit-section .section-head { margin-bottom:6px; }
  .editing:not(.expanded) .circuit-view { height:clamp(234px,36vh,510px); }
 }
+#feedback { font-size:13px; color:var(--ink-soft); margin:6px 0 10px; }
+#palette button[aria-pressed=true] { background:var(--accent);color:white; }
+.insert-point { cursor:pointer; }
+.insert-point circle { fill:var(--accent); stroke:white; stroke-width:1.5; }
+.insert-point path { stroke:white; stroke-width:2; }
+.insert-point:hover circle,.insert-point:focus circle { fill:var(--ink); }
+#mode { background:none;color:var(--accent); padding:4px; }
+#mode:hover { text-decoration:underline; }
+.editbar button:disabled { opacity:.45; cursor:default; }
+@media(min-width:901px) {
+  .section-nav { display:none; }
+  .workspace { margin-top:0; }
+  .circuit-section { border-top:0; padding-top:0; }
+}
+
+/* One decision at a time */
+#stepsNav { counter-reset:step; display:grid; grid-template-columns:repeat(4,1fr); margin:4px auto 26px; max-width:1000px; }
+#stepsNav button { background:none; border:none; border-bottom:2px solid var(--line); padding:14px 4px; color:var(--ink); font-weight:600; }
+#stepsNav button::before { counter-increment:step; content:counter(step) "  "; font-family:var(--font-mono); margin-right:8px; }
+#stepsNav button[aria-current] { color:var(--accent); border-color:currentColor; }
+#stepsNav button:disabled { color:#797972; cursor:default; font-weight:400; }
+#stepsNav button:enabled:hover { background:var(--paper-warm); }
+body:not([data-phase="1"]) #question,body[data-phase="1"] .workspace,
+body:not([data-phase="2"]) #configuration,body[data-phase="2"] .results-column,
+body[data-phase="4"] .toolbar-actions,body[data-phase="4"] #analysisPanel,.site-footer { display:none; }
+.workspace { display:block; max-width:1300px; margin:auto; padding:0; }
+#configuration { position:static; max-height:none; overflow:visible; margin:auto; max-width:900px; }
+#question { max-width:790px; margin:6vh auto; }
+#question h1 { font-size:clamp(23px,3vw,34px); line-height:1.25; margin:0; }
+#question p { line-height:1.75; color:var(--ink-soft); }
+#problem { width:100%; padding:18px; background:white; font:16px/1.7 var(--font-sans); border:1px solid var(--line-strong); }
+.examples { display:flex; align-items:center; gap:12px; flex-wrap:wrap; color:var(--muted); margin:8px 0 22px; }
+.examples button { border:none; border-bottom:1px solid var(--line-strong); background:none; padding:3px; }
+.examples button:hover { color:var(--accent); }
+#question summary { cursor:pointer; color:var(--ink-soft); margin:10px 0; }
+#question .button, #mode, #run { width:auto; padding:10px 26px; margin:10px 0; font-size:15px; }
+#question .button,#mode { background:var(--ink); color:white; border:none; }
+#review { border-top:1px solid var(--line-strong); padding:12px 0; }
+#spec { max-height:300px; overflow:auto; background:white; padding:12px; }
+#configuration .field,#configuration input,#configuration select,#configuration .task-summary { font-size:14px; }
+#configuration .field-help { font-size:13px; }
+#configuration .run-block { position:static; }
+#configuration .setup { min-width:0; }
+#configuration .setup > summary { font-size:16px; }
+#configuration .chip-grid { grid-template-columns:repeat(6,1fr); }
+#configuration .rail-head { margin-bottom:0; }
+#configuration .rail-head h2 {font-size:23px}
+#configuration .run-note { display:inline; margin-left:12px; }
+#configuration .task-summary { margin-top:0; }
+#configuration .field-grid {gap:0 18px;}
+.circuit-section .section-head { align-items:center; }
+@media(min-width:760px) {
+ #form { display:grid;grid-template-columns:1fr 1fr;gap:12px 36px; }
+ #form > fieldset,#form .run-block { grid-column:1/-1; }
+}
+@media(max-width:600px) {
+ #stepsNav {margin:0 auto 16px}
+ #stepsNav button {font-size:12px}
+ #stepsNav button::before {display:block;margin:0}
+ #question {margin:24px 0}
+ .examples {gap:6px;font-size:12px}
+ #configuration .run-note {display:block;margin:0}
+}

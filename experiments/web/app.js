@@ -279,16 +279,16 @@ function load(t, c = null) {
 function openEdit(agent = false) {
   if (!task) return;
   fields(task);
-  $("agentBox").open = agent;
+
   $("editor").showModal();
 }
 
 async function applyTask(t) {
   await api("/validate", { task: t });
   load(t);
-  $("preset").value = "";
+
   $("editor").close();
-  write("status", "任务已更新，请核对资源；右侧保留上一次结果。");
+  write("status", "任务已更新，请核对资源。");
 }
 
 const canvasView = $("circuit");
@@ -324,6 +324,7 @@ $("expand").onclick = () => {
   write("expand", expanded ? "收起画布" : "展开画布");
 };
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && pendingGate) { chooseGate(null); return; }
   if (e.key === "Escape" && !document.querySelector("dialog[open]") && $("circuit-section").classList.contains("expanded")) $("expand").click();
 });
 canvasView.onkeydown = e => {
@@ -347,7 +348,7 @@ canvasView.addEventListener("wheel", e => {
   zoomCircuit(e.deltaY < 0 ? 1.12 : 1/1.12, e.clientX - rect.left, e.clientY - rect.top);
 }, {passive:false});
 canvasView.onpointerdown = e => {
-  if (!e.isPrimary || e.button !== 0 || e.target.closest(".gate")) return;
+  if (!e.isPrimary || e.button !== 0 || e.target.closest(".gate,.insert-point")) return;
   canvasView.setPointerCapture(e.pointerId);
   panStart = [e.clientX - offsetX, e.clientY - offsetY];
 };
@@ -974,6 +975,7 @@ function populateHistory(rows) {
   const select = $("history");
   select.replaceChildren();
   historyRows = Array.isArray(rows) ? rows : [];
+  select.append(new Option("查看历史与示例",""));
   if (!historyRows.length) {
     select.append(new Option("暂无记录", ""));
     renderHistory();
@@ -1002,11 +1004,10 @@ async function select(id, reuse = false) {
   const d = await api("/tasks/" + encodeURIComponent(id));
   if (serial !== request) return;
   $("history").value = id;
+  if (!reuse) { invalidate(); $("problem").value = ""; }
+  load(d.config.task, d.config);
+  phase(3);
   render(d);
-  if (reuse) load(d.config.task, d.config);
-  const demo = id.startsWith("demo-") ? id.slice(5) : "";
-  const preset = [...$("preset").options].some((option) => option.value === demo) ? demo : "";
-  $("preset").value = preset;
   setHistoryUrl(id);
 }
 
@@ -1111,22 +1112,6 @@ function openNodeInspector(index) {
   openInspector("比特 q" + index + " · 当前值 " + bits[index], body, { qubit: index, bit: bits[index], neighbors: incident });
 }
 
-function initSectionNav() {
-  const links = [...document.querySelectorAll(".section-nav a")];
-  if (!links.length) return;
-  links[0].classList.add("is-active");
-  if (!("IntersectionObserver" in window)) return;
-  const targets = links.map((link) => document.querySelector(link.getAttribute("href"))).filter(Boolean);
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const id = "#" + entry.target.id;
-      for (const link of links) link.classList.toggle("is-active", link.getAttribute("href") === id);
-    }
-  }, { rootMargin: "-130px 0px -65% 0px", threshold: 0 });
-  for (const target of targets) observer.observe(target);
-}
-
 function initTooltip() {
   const tooltip = $("tooltip");
   let target = null;
@@ -1181,31 +1166,28 @@ $("form").addEventListener("submit", async (event) => {
     edges: currentEdges(),
   };
   for (const key of ["depth", "limit", "seed", "steps", "budget"]) resources[key] = num(key);
-  $("run").disabled = true;
+  lockFlow(true);
   $("progress").hidden = false;
   write("status", "本地独立求解中，不调用 Agent。");
   const started = Date.now();
   const timer = setInterval(() => {
-    write("status", "本地搜索中 · " + Math.round((Date.now() - started) / 1000) + " s · 右侧保留上一次结果");
+    write("status", "本地搜索中 · " + Math.round((Date.now() - started) / 1000) + " s · 请等待搜索完成");
   }, 500);
   try {
     const id = await api("/tasks", { task, resources });
-    await refresh(id);
+    await refresh(id,true);
     write("status", "已保存本次独立求解结果 · " + id);
   } catch (error) {
     statusMsg(error);
   } finally {
     clearInterval(timer);
-    $("run").disabled = false;
+    lockFlow(false);
     $("progress").hidden = true;
   }
 });
 
 $("history").addEventListener("change", () => {
   if ($("history").value) select($("history").value).catch(statusMsg);
-});
-$("preset").addEventListener("change", () => {
-  select("demo-" + $("preset").value, true).catch(statusMsg);
 });
 $("top").addEventListener("change", () => {
   if ($("top").selectedIndex === 4) {
@@ -1218,14 +1200,20 @@ $("top").addEventListener("change", () => {
 $("restore").addEventListener("click", () => {
   if (!current) return;
   load(current.config.task, current.config);
-  $("preset").value = "";
-  write("status", "已复用这次配置，尚未重新运行。");
+
+  phase(2);
+  write("status", "已载入原版配置。");
 });
 $("copy-link").addEventListener("click", () => {
   copyText(location.href).then(() => toast("已复制当前记录链接")).catch((error) => toast(error.message));
 });
 $("edit").addEventListener("click", () => openEdit(false));
-$("agent").addEventListener("click", () => openEdit(true));
+$("agent").onclick = () => {
+  $("problem").value = "";
+  invalidate();
+  phase(1);
+  $("problem").focus();
+};
 $("close").addEventListener("click", () => $("editor").close());
 $("inspector-close").addEventListener("click", () => $("inspector").close());
 $("inspector-copy").addEventListener("click", () => {
@@ -1249,6 +1237,7 @@ $("history-toggle").addEventListener("click", () => {
 });
 $("history-filter").addEventListener("input", renderHistory);
 $("provider").addEventListener("change", () => {
+  write("providerName", $("provider").selectedOptions[0].textContent);
   $("credentials").hidden = $("provider").value === "codex";
   $("key").value = "";
 });
@@ -1262,6 +1251,9 @@ $("kind").addEventListener("change", async () => {
   }
 });
 $("ask").addEventListener("click", async () => {
+  invalidate();
+  if (!$("problem").value.trim()) return write("reason","请先输入题目，或选择一个示例。");
+  const revision = inputRevision;
   const payload = { problem: $("problem").value, provider: $("provider").value };
   if (payload.provider === "custom") {
     for (const key of ["base", "key", "model"]) payload[key] = $(key).value.trim();
@@ -1271,10 +1263,18 @@ $("ask").addEventListener("click", async () => {
   write("reason", "正在建模…");
   try {
     const d = await api("/model", payload);
-    fields(d.task);
-    write("reason", d.explanation || "已生成任务，请核对后再应用。");
+    if (revision !== inputRevision) return;
+    await api("/validate",{task:d.task});
+    if (revision !== inputRevision) return;
+    proposed = d.task;
+    write("reason","建模完成，请核对目标和输入数据。");
+    write("modelTitle",summaryText(d.task));
+    write("explanation",d.explanation || "");
+    write("spec",JSON.stringify(d.task,null,2));
+    $("review").hidden = false;
+    $("confirmModel").focus();
   } catch (error) {
-    write("reason", error.message);
+    if (revision === inputRevision) write("reason",error.message);
   } finally {
     $("ask").disabled = false;
   }
@@ -1384,11 +1384,15 @@ document.addEventListener("keydown", (event) => {
 // The frozen record remains the sole source of search and measurement data.
 let editing = false, draft = [], placement = [], drawing, original, undoStack = [];
 let previewQueue = Promise.resolve(), serial = 0, baseline, drag;
+const edits = new Map();
+let recordKey, pendingGate;
 function startDraft(record) {
   if (original !== record) {
+    if (original) edits.set(recordKey, {draft, undoStack});
     original = record;
-    draft = record.gates.slice();
-    undoStack = [];
+    recordKey = $("history").value;
+    draft = edits.get(recordKey)?.draft ?? record.gates.slice();
+    undoStack = edits.get(recordKey)?.undoStack ?? [];
     editing = false;
     baseline = null;
   }
@@ -1396,15 +1400,16 @@ function startDraft(record) {
 }
 
 function displayDraft() {
+  pendingGate = null;
   const c = original.config;
   $("circuit-section").classList.toggle("editing", editing);
-  write("mode", editing ? "查看原版" : undoStack.length ? "返回副本" : "编辑副本");
+  write("mode", editing ? "返回求解结果" : "手动编辑 →");
   $("mode").setAttribute("aria-pressed", editing);
-  write("circuit-title", editing ? "编辑副本" : "原始线路");
+  write("circuit-title", editing ? "手动编辑" : "原始线路 · 只读");
   $("undo").disabled = $("resetDraft").disabled = !undoStack.length;
-  $("palette").innerHTML = c.gates.map(g => '<button data-add="'+esc(g)+'" title="拖到线路或点击追加">'+esc(g.toUpperCase())+'</button>').join("");
+  $("palette").innerHTML = c.gates.map(g => '<button data-add="'+esc(g)+'" aria-pressed="false" title="点击选择位置，或直接拖入线路">'+esc(g.toUpperCase())+'</button>').join("");
   draw({...original, gates: editing ? draft : original.gates});
-  write("feedback", editing ? "拖门到目标线，点击修改。空位自动紧排，切换记录或刷新会清除副本。" : "");
+  write("feedback", editing ? editHint() : "点击量子门可查看参数。进入手动编辑后，修改只作用于副本。");
   const ticket = ++serial;
   if (!editing) return;
   const gates = draft;
@@ -1428,7 +1433,7 @@ function displayDraft() {
     $("compare").innerHTML = "<table><thead><tr><th>理想模拟</th><th>"+label+"</th><th>门数</th><th>深度</th><th>双比特门</th></tr></thead><tbody>"+row("原版",base)+row("副本",next)+"</tbody></table>";
   }).catch(e=>{ if(ticket === serial) write("compare","模拟失败 · "+e.message); });
 }
-$("mode").onclick = () => { if(original){ editing = !editing; displayDraft(); } };
+$("mode").onclick = () => phase(editing ? 3 : 4);
 $("undo").onclick = () => { draft = undoStack.pop(); displayDraft(); };
 $("resetDraft").onclick = () => commitDraft(original.gates.slice());
 function commitDraft(next) {
@@ -1482,9 +1487,54 @@ function placeGate(name,index,a,layer) {
   next.splice(pos,0,[name,a,b]);
   commitDraft(next);
 }
+function editHint() {
+  return "选一个门，再点线路上的 ＋。也可以直接拖入，点击已有门可修改或删除。";
+}
+function chooseGate(name, first = null) {
+  pendingGate = name;
+  canvasView.querySelectorAll(".insert-point").forEach(el => el.remove());
+  for (const button of $("palette").children) {
+    button.setAttribute("aria-pressed", button.dataset.add === name);
+  }
+  if (!name) return write("feedback", editHint());
+  const svg = canvasView.firstElementChild;
+  const c = original.config;
+  const {top, lane, left, pitch} = drawing;
+  let count = 0;
+  for (let q = 0; q < c.n; q++) {
+    const edge = c.edges.find(([i]) => i === q);
+    if (TWO.has(name) && (!c.limit || (first === null ? !edge : !c.edges.some(([i,j]) => i === first && j === q)))) continue;
+    const last = Math.max(0,...placement.filter(p => p.a === q || (TWO.has(p.gate) && p.b === q)).map(p => p.layer));
+    const x = Math.min(svg.viewBox.baseVal.width-24, left + pitch * last + 28);
+    const label = name.toUpperCase() + (first === null ? " 选择 q" : " q"+first+" → q") + q;
+    const marker = document.createElementNS(svg.namespaceURI,"g");
+    marker.setAttribute("class","insert-point");
+    marker.setAttribute("transform","translate("+x+" "+(top+lane*q)+")");
+    marker.setAttribute("tabindex","0");
+    marker.setAttribute("role","button");
+    marker.setAttribute("aria-label",label);
+    marker.innerHTML = '<title>'+label+'</title><circle r="15"/><path d="M-7 0H7M0 -7V7"/>';
+    marker.onclick = () => {
+      if (!TWO.has(name)) placeGate(name,null,q,Infinity);
+      else if (first === null) chooseGate(name,q);
+      else commitDraft([...draft,[name,first,q]]);
+    };
+    marker.onkeydown = e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        marker.onclick();
+      }
+    };
+    svg.append(marker);
+    count++;
+  }
+  const action = first !== null ? "已选 q"+first+"，点 ＋ 选择第二条线" :
+    TWO.has(name) ? "点 ＋ 选择第一条线" : "点 ＋ 追加到该线";
+  write("feedback",count ? name.toUpperCase()+" · "+action+"。按 Esc 取消。" : "当前硬件限制下没有可用连接。");
+}
 $("palette").onclick = e => {
   const name = e.target.dataset.add;
-  if (name) placeGate(name,null,TWO.has(name)?original.config.edges[0]?.[0]:0,Infinity);
+  if (name) chooseGate(pendingGate === name ? null : name);
 };
 const stage = $("circuit-section");
 stage.addEventListener("pointerdown",e=>{
@@ -1524,10 +1574,78 @@ document.addEventListener("click",e=>{
   const link = e.target.closest('a[href^="#"]');
   if (link && $("analysisPanel").contains($(link.hash.slice(1)))) $("analysisPanel").open = true;
 },true);
+let proposed, inputRevision = 0, activePhase = 1;
+const examples = [
+  "求六节点无向图的最大割。顶点为 0 到 5，边为 (0,1),(0,2),(0,3),(1,3),(2,3),(2,4),(3,4),(3,5),(4,5)，每条边权重为 1。",
+  "用两个量子比特制备 Bell 态 Φ+，目标向量为 (|00⟩ + |11⟩)/√2，最大化保真度。",
+  "求两比特 Hamiltonian H = −XX − ZZ 的最低能量。"
+];
+function lockFlow(lock) {
+  for (const element of [$("form"),$("stepsNav"),$("history"),$("agent")]) element.inert = lock;
+  $("run").disabled = lock;
+}
+function phase(step) {
+  activePhase = step;
+  document.body.dataset.phase = step;
+  for (const button of document.querySelectorAll("[data-step]")) {
+    const target = Number(button.dataset.step);
+    button.disabled = target > step && !(step === 3 && target === 4);
+    if (target === step) button.setAttribute("aria-current","step");
+    else button.removeAttribute("aria-current");
+  }
+  $("circuit-section").classList.remove("expanded");
+  $("expand").setAttribute("aria-pressed","false");
+  write("expand","展开画布");
+  if (step < 3) {
+    request++;
+    history.replaceState(null,"",location.pathname);
+    $("history").value = "";
+  }
+  if (step === 3) $("analysisPanel").open = false;
+  if (step === 2) write("status","");
+  if (step >= 3 && original && editing !== (step === 4)) {
+    editing = step === 4;
+    displayDraft();
+  }
+  window.scrollTo({top:0,behavior:"instant"});
+}
+function invalidate() {
+  proposed = null;
+  inputRevision++;
+  $("review").hidden = true;
+  write("reason","");
+}
+$("problem").oninput = invalidate;
+for (const button of document.querySelectorAll("[data-example]")) {
+  button.onclick = () => {
+    invalidate();
+    $("problem").value = examples[button.dataset.example];
+    $("problem").focus();
+  };
+}
+$("confirmModel").onclick = () => {
+  if (!proposed) return;
+  if (task !== proposed) {
+    const n = proposed.n_qubits;
+    const edges = [];
+    for (let i=1; i<n; ++i) edges.push([i-1,i],[i,i-1]);
+    load(proposed,{initial:"0".repeat(n),gates:["h","rx","ry","rz","cx"],edges});
+  }
+  write("status","");
+  phase(2);
+};
+for (const button of document.querySelectorAll("[data-step]")) {
+  button.onclick = () => {
+    const step = Number(button.dataset.step);
+    if (step !== activePhase) phase(step);
+  };
+}
 const initialTask = new URLSearchParams(location.search).get("task");
-const initialPromise = initialTask
-  ? refresh(initialTask, initialTask.startsWith("demo-"))
-  : refresh("demo-maxcut6", true);
+phase(1);
 initTooltip();
-initSectionNav();
-initialPromise.catch(statusMsg);
+api("/api/history").then(rows=>{
+  populateHistory(rows);
+
+  $("history").value = "";
+  if(initialTask) return select(initialTask,true);
+}).catch(e=>write("reason",e.message));

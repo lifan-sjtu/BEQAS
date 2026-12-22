@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/assets/styles.css">
   <script src="/assets/app.js" defer></script>
 </head>
-<body>
+<body data-phase="1">
 <a class="skip-link" href="#main">跳到主要内容</a>
 
 <header class="site-header">
@@ -19,41 +19,58 @@
       <img src="/assets/favicon.svg" width="32" height="32" alt="">
       <span class="brand-text"><strong>BEQAS</strong><small>预算感知量子线路搜索</small></span>
     </a>
-    <nav class="site-nav" aria-label="主导航">
-      <a href="#main" class="is-current">工作台</a>
-      <a href="#method">方法</a>
-      <a href="#run-log">运行记录</a>
-      <a href="/legacy">旧版档案</a>
-      <a href="https://github.com/lifan-sjtu/BEQAS" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
-    </nav>
+
     <div class="header-actions">
-      <label class="record-picker"><span>查看</span><select id="history" aria-label="查看已完成的运行"></select></label>
-      <button type="button" class="text-button header-link" id="agent">Agent 建模</button>
+      <label class="record-picker"><select id="history" aria-label="查看已完成的运行"></select></label>
+      <button type="button" class="text-button header-link" id="agent">新题目</button>
     </div>
   </div>
 </header>
 
 <main id="main" class="page">
   <h1 hidden>量子线路工作台</h1>
+  <nav id="stepsNav" aria-label="设计流程">
+    <button data-step="1">题目分析</button><button data-step="2" disabled>资源限制</button>
+    <button data-step="3" disabled>求解结果</button><button data-step="4" disabled>手动编辑</button>
+  </nav>
+  <section id="question">
+    <h1>想用量子线路解决什么问题？</h1>
+    <p>描述目标、输入数据和已知条件。Agent 负责建模，BEQAS 在本地搜索线路。</p>
+    <textarea id="problem" rows="5" aria-label="题目" maxlength="4000" placeholder="例如：求无向图的最大割。请列出顶点、边和权重。"></textarea>
+    <div class="examples">填入示例
+      <button data-example="0">最大割</button><button data-example="1">Bell 态</button><button data-example="2">能量最小化</button>
+    </div>
+    <details id="agentBox"><summary>模型设置 · <span id="providerName">Codex CLI</span></summary>
+    <label class="field">服务
+      <select id="provider">
+        <option value="codex">Codex CLI</option>
+        <option value="custom">自定义 Chat Completions</option>
+      </select>
+    </label>
+    <div id="credentials" hidden>
+      <label class="field">API Base URL<input id="base" placeholder="https://…/v1" autocomplete="off"></label>
+      <label class="field">API Key<input id="key" type="password" placeholder="提交后清空" autocomplete="off"></label>
+      <label class="field">模型名<input id="model" placeholder="模型名" autocomplete="off"></label>
+    </div>
+    </details>
+    <button class="button button-primary" id="ask">分析题目</button>
+    <p id="reason" role="status"></p>
+    <section id="review" hidden>
+      <h2 id="modelTitle"></h2><p id="explanation"></p>
+      <details><summary>查看标准量子任务</summary><pre id="spec"></pre></details>
+      <button id="confirmModel" class="button button-primary">确认模型，设置资源 →</button>
+    </section>
+  </section>
   <div class="workspace">
     <aside id="configuration" class="config-panel" aria-labelledby="config-title">
       <div class="rail-head">
-        <span class="rail-no">CFG</span>
-        <h2 id="config-title">任务配置</h2>
+
+        <h2 id="config-title">设置资源限制</h2>
         <span class="tag" data-tip="搜索与独立复测都在本机完成，不调用 Agent 读取答案。">本地</span>
       </div>
       <form id="form" novalidate>
         <fieldset>
           <legend>目标</legend>
-          <label class="field">样例任务
-            <select id="preset">
-              <option value="">自定义配置</option>
-              <option value="maxcut6">图问题 · 六节点最大割</option>
-              <option value="pauli">Hamiltonian · −XX − ZZ 双组</option>
-              <option value="bell">目标态 · Bell Φ+</option>
-              <option value="distribution">目标分布 · 双峰分布</option>
-            </select>
-          </label>
           <p id="summary" class="task-summary"></p>
           <div class="text-actions">
             <button type="button" class="text-button" id="edit" data-tip="用 JSON 或表单修改当前目标。">编辑目标</button>
@@ -62,7 +79,7 @@
           </div>
         </fieldset>
 
-        <details class="setup"><summary>运行资源</summary><fieldset>
+        <details class="setup" open><summary>运行资源</summary><fieldset>
           <div class="field-grid">
             <label class="field">初始态<input id="initial" required autocomplete="off" spellcheck="false"></label>
             <label class="field">随机种子<input id="seed" type="number" min="0" max="999999" required></label>
@@ -74,7 +91,8 @@
           <p class="field-help">预算的 10% 保留给冻结后的独立复测。初态可填基态串、zero、plus、ghz、w 或空格分隔的复振幅；线路只统计变换门。</p>
         </fieldset></details>
 
-        <details class="setup"><summary>门与硬件</summary><fieldset>
+        <details class="setup" open><summary>门与硬件</summary><fieldset>
+          <p class="field-help">点击选择可用门，深色表示已启用。</p>
           <div id="gates" class="chip-grid" role="group" aria-label="可用门"></div>
           <label class="field">拓扑
             <select id="top">
@@ -93,8 +111,8 @@
         </fieldset></details>
 
         <div class="run-block">
-          <button type="submit" class="button button-primary" id="run" data-tip="运行 M2 动态分配 + SPSA 的独立求解器，预算账本保存在 results/tasks/。">运行独立求解器</button>
-          <p class="run-note">本地搜索 · M2 + SPSA</p>
+          <button type="submit" class="button button-primary" id="run" data-tip="运行 M2 动态分配 + SPSA 的独立求解器，预算账本保存在 results/tasks/。">开始求解 →</button>
+          <p class="run-note">本地模拟 · M2 动态预算分配与 SPSA 参数优化</p>
           <progress id="progress" hidden></progress>
           <p id="status" role="status" aria-live="polite"></p>
         </div>
@@ -107,25 +125,21 @@
           <h2 id="heading">正在加载实验记录</h2>
         </div>
         <div class="toolbar-actions">
-          <button type="button" class="text-button" id="copy-link" data-tip="复制带 ?task= 参数的本页链接，打开后直接定位到这份记录。">复制链接</button>
-          <button type="button" class="text-button" id="restore" data-tip="把当前记录的初始态、预算、门和拓扑填回左侧，不会自动重新运行。">复用配置</button>
+          <button type="button" class="text-button" id="copy-link" data-tip="复制带 ?task= 参数的本页链接，打开后直接定位到这份记录。">复制原版链接</button>
+          <button type="button" class="text-button" id="restore" data-tip="把当前记录的初始态、预算、门和拓扑填回资源设置页，不会自动重新运行。">调整资源再求解</button>
           <a class="text-button" id="download" data-tip="下载包含线路、预算账本和逐事件数据的完整 JSON。">原版 JSON</a>
         </div>
       </section>
 
-      <nav class="section-nav" aria-label="结果目录">
-        <a href="#configuration">配置</a>
-        <a href="#circuit-section">线路</a>
-        <a href="#convergence">原始分析</a>
-        <a href="#decode">复测</a>
 
-      </nav>
 
+      <section id="stats" class="metric-strip" aria-label="关键指标"></section>
       <section id="circuit-section" class="section circuit-section" aria-labelledby="circuit-title">
         <header class="section-head">
           <div class="section-title">
 
-            <div><h2 id="circuit-title">量子线路</h2></div>
+            <h2 id="circuit-title">手动编辑</h2>
+            <button id="mode" class="button button-primary" aria-pressed="false">手动编辑 →</button>
           </div>
           <div class="section-tools">
             <span id="meta" class="meta"></span>
@@ -134,21 +148,22 @@
           </div>
         </header>
         <div class="editbar">
-          <button id="mode" aria-pressed="false">编辑副本</button>
-          <span id="palette"></span>
-          <button id="undo">撤销</button><button id="resetDraft">还原</button>
-          <span id="trash">拖到此处删除</span><a id="draftFile">副本 QASM ↓</a>
+
+          <strong>添加门</strong><span id="palette"></span>
+          <button id="undo">撤销</button><button id="resetDraft">恢复原版</button>
+          <span id="trash">拖到这里删除</span><a id="draftFile">下载当前线路 ↓</a>
         </div>
+        <div id="feedback" role="status"></div>
         <div class="viewtools">
           <button id="smaller" aria-label="缩小">−</button><output id="scale"></output><button id="larger" aria-label="放大">+</button>
           <button id="fit">适应窗口</button><button id="expand" aria-pressed="false">展开画布</button>
-          <small>拖动平移 · 滚轮缩放 · 点击门查看参数</small>
+          <small>拖动画布平移 · 滚轮缩放</small>
         </div>
         <div id="circuit" tabindex="0" aria-label="线路画布，方向键平移，加减缩放，0 复位" class="circuit-view"></div>
         <div id="compare" aria-live="polite"></div><p id="resources" class="resource-line"></p>
-        <p class="panel-note"><span id="feedback" role="status"></span></p>
+
       </section>
-      <section id="stats" class="metric-strip" aria-label="关键指标"></section>
+
 
 
 
@@ -274,26 +289,7 @@
     <button type="button" class="text-button" id="close">关闭</button>
   </div>
 
-  <details id="agentBox" class="agent-box">
-    <summary>Agent 建模：从自然语言题目生成任务</summary>
-    <p class="panel-note">Agent 只把题目整理成任务 JSON，不参与线路搜索，也看不到理想答案。</p>
-    <label class="field">服务
-      <select id="provider">
-        <option value="codex">Codex CLI</option>
-        <option value="custom">自定义 Chat Completions</option>
-      </select>
-    </label>
-    <div id="credentials" hidden>
-      <label class="field">API Base URL<input id="base" placeholder="https://…/v1" autocomplete="off"></label>
-      <label class="field">API Key<input id="key" type="password" placeholder="提交后清空" autocomplete="off"></label>
-      <label class="field">模型名<input id="model" placeholder="模型名" autocomplete="off"></label>
-    </div>
-    <label class="field">题目
-      <textarea id="problem" rows="4" aria-label="题目">求六节点无向图最大割，边 (0,1),(0,2),(0,3),(1,3),(2,3),(2,4),(3,4),(3,5),(4,5)，边权均为 1。</textarea>
-    </label>
-    <button type="button" class="button button-primary" id="ask">发送题目给所选模型</button>
-    <p id="reason" class="panel-note" role="status"></p>
-  </details>
+
 
   <label class="field">目标类型
     <select id="kind">
