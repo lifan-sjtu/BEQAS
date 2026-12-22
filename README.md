@@ -1,5 +1,11 @@
 # BEQAS
 
+## 4、6、8 比特正式对照与消融
+
+[项目目标与成果报告](docs/formal_v2/report.md) · [PDF](docs/formal_v2/BEQAS-report.pdf) · [Word](docs/formal_v2/BEQAS-report.docx) · [原始数据与复现步骤](docs/formal_v2/README.md)
+
+在 6 类任务、3 档预算和 10 个独立种子的有限采样测试中，新版调度器相对旧诊断版降低了平均归一化误差，但仍落后于固定短包和冻结基线。研究分支保留完整负结果，原工作台求解器未切换。
+
 ## 核心算法研究分支
 
 从 `8648889` 冻结的工作台算法另开研究路径，保留原基线。当前完整策略没有在三比特 Ising 配对实验中表现出稳定优势。见[基线审计](docs/baseline_audit.md)、[算法设计](docs/research/design.md)、[实验报告与失败案例](docs/research/analysis.md)、[配置](configs/research.json)和[测试记录](docs/research/tests.txt)。

@@ -1,0 +1,13 @@
+{
+ "sizes":[4,6,8],
+ "tasks":["ising","heisenberg","maxcut","ghz","w","cluster"],
+ "budgets":{"10240":256,"30720":384,"99840":768},
+ "seeds":[0,1,2,3,4,5,6,7,8,9],
+ "legacy":["frozen","fixed","random","evolution","adapt","dynamic","no_probe","cost","shadow","feature","full"],
+ "adaptive":["v2","no_signal","no_guard","no_budget","no_policy_v2","static_v2","no_memory","cold"],
+ "noise":[0.005,0.02],
+ "noise_tasks":["ising","ghz"],
+ "train_n":3,"validation_n":5,
+ "train_seeds":[30,31,32,33,34],"validation_seeds":[40,41,42,43,44],
+ "gates":["ry","rz","cx"],"depth":10,"limit":12
+}

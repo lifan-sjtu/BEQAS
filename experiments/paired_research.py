@@ -14,9 +14,9 @@ from experiments.synthesis import resources
 from beqas.search.unified import search
 
 
-def frozen(task, c):
+def frozen(task, c, backend=None):
     start = perf_counter()
-    obj = SampledObjective(task)
+    obj = backend if backend is not None else SampledObjective(task)
     cfg = configuration(task, c)
     sample = obj.sample
     validation = np.random.default_rng(np.random.SeedSequence(c["seed"]).spawn(3)[1])

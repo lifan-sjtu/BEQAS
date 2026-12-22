@@ -64,7 +64,10 @@ def run(
     objective=None,
     initial=None,
     verification=None,
+    probe_control="normal",
 ):
+    if probe_control not in ("normal", "cost", "shadow", "feature"):
+        raise ValueError(probe_control)
     start = perf_counter()
     cfg = configuration(task, settings)
     obj = objective if objective is not None else SampledObjective(task)
@@ -133,10 +136,20 @@ def run(
             and spent_probe + 6 * batch <= 0.2 * cfg["budget"]
             and meter.can(11 * batch)
         ):
+            if probe_control == "cost":
+                # Shadow calls still occupy the ledger, but do not advance search streams.
+                import numpy as np
+
+                saved = meter.rng, meter.actions
+                meter.rng = np.random.default_rng([cfg["seed"], uid, 81])
+                meter.actions = np.random.default_rng([cfg["seed"], uid, 82])
             info = probe(parent, meter, stale, solved)
+            if probe_control == "cost":
+                meter.rng, meter.actions = saved
             if info:
                 spent_probe += info["cost"]
-                snr = info["snr"]
+                if probe_control in ("normal", "feature"):
+                    snr = info["snr"]
         if stale >= 3 and method != "fixed":
             choices["stop"] = None
         if not choices:
@@ -160,6 +173,8 @@ def run(
             forced = next((a for a in ("drop", "replace", "add") if a in choices), None)
         elif info and info["reason"] == "noisy" and "train" in choices:
             forced = "train"
+        if probe_control != "normal":
+            forced = None
         pred = x = None
         if forced:
             action = forced
