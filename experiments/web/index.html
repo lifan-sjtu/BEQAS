@@ -34,22 +34,9 @@
 </header>
 
 <main id="main" class="page">
-  <section class="page-intro" aria-labelledby="page-title">
-    <div class="intro-copy">
-      <p class="folio">BEQAS / 实验记录 / 2026</p>
-      <h1 id="page-title">量子线路工作台</h1>
-      <p class="lede">在固定测量预算内搜索量子线路。搜索阶段只读取有限 shots；独立复测、精确诊断和经典最优值在线路冻结后才计算。</p>
-      <p class="intro-links"><a href="#method">阅读方法</a><span>/</span><a href="#run-log">运行记录</a><span>/</span><a href="https://github.com/lifan-sjtu/BEQAS/blob/main/docs/unified.md" target="_blank" rel="noopener">接口文档 ↗</a></p>
-    </div>
-    <dl class="intro-facts">
-      <div><dt>搜索方法</dt><dd>M2 动态分配 + SPSA</dd></div>
-      <div><dt>可求解目标</dt><dd>Hamiltonian / 纯态 / 概率分布 / 图问题</dd></div>
-      <div><dt>运行方式</dt><dd>本地 CPU · DeepQuantum</dd></div>
-    </dl>
-  </section>
-
+  <h1 hidden>量子线路工作台</h1>
   <div class="workspace">
-    <aside class="config-panel" aria-labelledby="config-title">
+    <aside id="configuration" class="config-panel" aria-labelledby="config-title">
       <div class="rail-head">
         <span class="rail-no">CFG</span>
         <h2 id="config-title">任务配置</h2>
@@ -75,8 +62,7 @@
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>运行资源</legend>
+        <details class="setup"><summary>运行资源</summary><fieldset>
           <div class="field-grid">
             <label class="field">初始态<input id="initial" required autocomplete="off" spellcheck="false"></label>
             <label class="field">随机种子<input id="seed" type="number" min="0" max="999999" required></label>
@@ -86,10 +72,9 @@
             <label class="field">双比特门上限<input id="limit" type="number" min="0" max="64" required></label>
           </div>
           <p class="field-help">预算的 10% 保留给冻结后的独立复测。初态可填基态串、zero、plus、ghz、w 或空格分隔的复振幅；线路只统计变换门。</p>
-        </fieldset>
+        </fieldset></details>
 
-        <fieldset>
-          <legend>门与硬件</legend>
+        <details class="setup"><summary>门与硬件</summary><fieldset>
           <div id="gates" class="chip-grid" role="group" aria-label="可用门"></div>
           <label class="field">拓扑
             <select id="top">
@@ -105,11 +90,11 @@
             <p class="field-help">行是起点，列是终点。点按方格切换连接。</p>
             <div id="matrix"></div>
           </details>
-        </fieldset>
+        </fieldset></details>
 
         <div class="run-block">
           <button type="submit" class="button button-primary" id="run" data-tip="运行 M2 动态分配 + SPSA 的独立求解器，预算账本保存在 results/tasks/。">运行独立求解器</button>
-          <p class="run-note">M2 动态预算分配 + SPSA 参数优化<br>求解过程不调用 Agent，不读取理想答案。</p>
+          <p class="run-note">本地搜索 · M2 + SPSA</p>
           <progress id="progress" hidden></progress>
           <p id="status" role="status" aria-live="polite"></p>
         </div>
@@ -124,40 +109,50 @@
         <div class="toolbar-actions">
           <button type="button" class="text-button" id="copy-link" data-tip="复制带 ?task= 参数的本页链接，打开后直接定位到这份记录。">复制链接</button>
           <button type="button" class="text-button" id="restore" data-tip="把当前记录的初始态、预算、门和拓扑填回左侧，不会自动重新运行。">复用配置</button>
-          <a class="text-button" id="download" data-tip="下载包含线路、预算账本和逐事件数据的完整 JSON。">下载 JSON</a>
+          <a class="text-button" id="download" data-tip="下载包含线路、预算账本和逐事件数据的完整 JSON。">原版 JSON</a>
         </div>
       </section>
 
       <nav class="section-nav" aria-label="结果目录">
-        <a href="#overview">概览</a>
+        <a href="#configuration">配置</a>
         <a href="#circuit-section">线路</a>
-        <a href="#convergence">收敛</a>
-        <a href="#ledger">预算</a>
+        <a href="#convergence">原始分析</a>
         <a href="#decode">复测</a>
-        <a href="#search-traces">轨迹</a>
-        <a href="#method">方法</a>
-        <a href="#run-log">记录</a>
-      </nav>
 
-      <section id="stats" class="metric-strip" aria-label="关键指标"></section>
+      </nav>
 
       <section id="circuit-section" class="section circuit-section" aria-labelledby="circuit-title">
         <header class="section-head">
           <div class="section-title">
-            <span class="section-no">01</span>
-            <div><h2 id="circuit-title">冻结后的量子线路</h2></div>
+
+            <div><h2 id="circuit-title">量子线路</h2></div>
           </div>
           <div class="section-tools">
             <span id="meta" class="meta"></span>
-            <button type="button" class="text-button" data-copy="qasm" data-tip="复制当前冻结线路的 OpenQASM 文本。">复制 QASM</button>
-            <a class="text-button" id="qasm" data-tip="下载当前冻结线路的 .qasm 文件。">下载</a>
+            <button type="button" class="text-button" data-copy="qasm" data-tip="复制当前冻结线路的 OpenQASM 文本。">复制原版 QASM</button>
+            <a class="text-button" id="qasm" data-tip="下载当前冻结线路的 .qasm 文件。">下载原版</a>
           </div>
         </header>
-        <div id="circuit" class="circuit-view"></div>
-        <p id="resources" class="resource-line"></p>
-        <p class="panel-note">点击任意门查看编号、作用比特和旋转角；悬停也能看到同样的摘要。</p>
+        <div class="editbar">
+          <button id="mode" aria-pressed="false">编辑副本</button>
+          <span id="palette"></span>
+          <button id="undo">撤销</button><button id="resetDraft">还原</button>
+          <span id="trash">拖到此处删除</span><a id="draftFile">副本 QASM ↓</a>
+        </div>
+        <div class="viewtools">
+          <button id="smaller" aria-label="缩小">−</button><output id="scale"></output><button id="larger" aria-label="放大">+</button>
+          <button id="fit">适应窗口</button><button id="expand" aria-pressed="false">展开画布</button>
+          <small>拖动平移 · 滚轮缩放 · 点击门查看参数</small>
+        </div>
+        <div id="circuit" tabindex="0" aria-label="线路画布，方向键平移，加减缩放，0 复位" class="circuit-view"></div>
+        <div id="compare" aria-live="polite"></div><p id="resources" class="resource-line"></p>
+        <p class="panel-note"><span id="feedback" role="status"></span></p>
       </section>
+      <section id="stats" class="metric-strip" aria-label="关键指标"></section>
 
+
+
+      <details id="analysisPanel"><summary>原始求解报告 · 收敛、预算、复测与运行记录</summary>
       <div class="split-section">
         <section id="convergence" class="section chart-section" aria-labelledby="chart-title">
           <header class="section-head">
@@ -261,6 +256,7 @@
         </header>
         <div id="history-table" class="table-scroll"></div>
       </section>
+      </details>
     </div>
   </div>
 </main>

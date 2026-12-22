@@ -291,6 +291,74 @@ async function applyTask(t) {
   write("status", "任务已更新，请核对资源；右侧保留上一次结果。");
 }
 
+const canvasView = $("circuit");
+let zoomFactor = 1, offsetX = 0, offsetY = 0, panStart;
+function paintCircuit() {
+  const svg = canvasView.firstElementChild;
+  if (!svg) return;
+  svg.style.transform = "translate(" + offsetX + "px," + offsetY + "px) scale(" + zoomFactor + ")";
+  write("scale", Math.round(zoomFactor * 100) + "%");
+}
+function fitCircuit() {
+  const box = canvasView.firstElementChild?.viewBox.baseVal;
+  if (!box) return;
+  zoomFactor = Math.min(2, canvasView.clientWidth / box.width, canvasView.clientHeight / box.height);
+  offsetX = (canvasView.clientWidth - box.width * zoomFactor) / 2;
+  offsetY = (canvasView.clientHeight - box.height * zoomFactor) / 2;
+  paintCircuit();
+}
+function zoomCircuit(ratio, x = canvasView.clientWidth / 2, y = canvasView.clientHeight / 2) {
+  const next = Math.min(6, Math.max(.05, zoomFactor * ratio));
+  offsetX = x + (offsetX - x) * next / zoomFactor;
+  offsetY = y + (offsetY - y) * next / zoomFactor;
+  zoomFactor = next;
+  paintCircuit();
+}
+new ResizeObserver(fitCircuit).observe(canvasView);
+$("fit").onclick = fitCircuit;
+$("larger").onclick = () => zoomCircuit(1.25);
+$("smaller").onclick = () => zoomCircuit(.8);
+$("expand").onclick = () => {
+  const expanded = $("circuit-section").classList.toggle("expanded");
+  $("expand").setAttribute("aria-pressed", expanded);
+  write("expand", expanded ? "收起画布" : "展开画布");
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !document.querySelector("dialog[open]") && $("circuit-section").classList.contains("expanded")) $("expand").click();
+});
+canvasView.onkeydown = e => {
+  const steps = {ArrowLeft:[-32,0],ArrowRight:[32,0],ArrowUp:[0,-32],ArrowDown:[0,32]};
+  if (editing && e.key === "Delete" && e.target.closest(".gate")) {
+    removeGate(Number(e.target.closest(".gate").dataset.gate));
+    canvasView.focus();
+  } else if (Object.hasOwn(steps,e.key)) {
+    offsetX += steps[e.key][0];
+    offsetY += steps[e.key][1];
+    paintCircuit();
+  } else if (e.key === "0") fitCircuit();
+  else if (["+", "=", "-"].includes(e.key)) zoomCircuit(e.key === "-" ? .8 : 1.25);
+  else return;
+  e.preventDefault();
+};
+canvasView.addEventListener("wheel", e => {
+  if (!e.deltaY) return;
+  e.preventDefault();
+  const rect = canvasView.getBoundingClientRect();
+  zoomCircuit(e.deltaY < 0 ? 1.12 : 1/1.12, e.clientX - rect.left, e.clientY - rect.top);
+}, {passive:false});
+canvasView.onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0 || e.target.closest(".gate")) return;
+  canvasView.setPointerCapture(e.pointerId);
+  panStart = [e.clientX - offsetX, e.clientY - offsetY];
+};
+canvasView.onpointermove = e => {
+  if (!panStart || !canvasView.hasPointerCapture(e.pointerId)) return;
+  offsetX = e.clientX - panStart[0];
+  offsetY = e.clientY - panStart[1];
+  paintCircuit();
+};
+canvasView.onlostpointercapture = () => { panStart = null; };
+
 function draw(d) {
   const n = d.config.n;
   const gates = d.gates || [];
@@ -307,17 +375,17 @@ function draw(d) {
 
   const lane = 46;
   const top = 28;
-  const left = 58;
+  const left = 80;
   const gateWidth = 56;
-  const gap = 18;
-  const width = Math.max(660, left + Math.max(1, maxLayer) * (gateWidth + gap) + 92);
-  const height = top + n * lane + 24;
+  const gap = 24;
+  const width = Math.max(440, left + Math.max(1, maxLayer) * (gateWidth + gap) + 92);
+  const height = top + (n - 1) * lane + top;
   const y = (q) => top + q * lane;
   const x = (layer) => left + (layer - 1) * (gateWidth + gap) + gateWidth / 2;
 
   let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
     + '" viewBox="0 0 ' + width + " " + height
-    + '" role="img" aria-label="冻结后的量子线路">';
+    + '" role="group" aria-label="冻结后的量子线路">';
   for (let q = 0; q < n; q++) {
     svg += '<text class="qubit-label" x="10" y="' + (y(q) + 4) + '">q' + q + "</text>";
     svg += '<line class="wire" x1="42" y1="' + y(q) + '" x2="' + (width - 16) + '" y2="' + y(q) + '"/>';
@@ -367,6 +435,10 @@ function draw(d) {
   }
   svg += "</svg>";
   $("circuit").innerHTML = svg;
+  placement = placed;
+  drawing = {top, lane, left, pitch: gateWidth + gap};
+  if (editing) canvasView.querySelectorAll(".gate").forEach(g => g.setAttribute("aria-label",g.getAttribute("aria-label")+"，点击编辑"));
+  fitCircuit();
 }
 
 function network(d) {
@@ -507,7 +579,7 @@ function render(d) {
 
   write("heading", title(t));
   write("meta", (d.engine || "历史版本") + " · Seed " + c.seed);
-  draw(d);
+  startDraft(d);
   const resourceBits = [
     d.bits ? "|" + d.bits + "⟩" : null,
     "初态 " + c.initial,
@@ -1003,18 +1075,19 @@ function openPairInspector(index) {
 }
 
 function openGateInspector(index) {
-  const gate = current?.gates?.[index];
+  const gate = (editing ? draft : current?.gates)?.[index];
   if (!gate) return;
   const [name, a, b] = gate;
   const two = TWO.has(name);
+  canvasView.querySelectorAll(".gate").forEach(g => g.classList.toggle("selected", Number(g.dataset.gate) === index));
   const rows = [
     ["门", name.toUpperCase()],
-    ["目标比特", "q" + a + (two ? " + q" + b : "")],
+    ["作用比特", two && name !== "swap" ? "控制 q" + a + " → 目标 q" + b : "q" + a + (two ? " + q" + b : "")],
     ["说明", GATE_HINTS[name] || "单比特变换"],
     ["结果中的编号", "#" + index],
   ];
-  if (!two && typeof b === "number") rows.push(["旋转角", fmt(b, 6) + " rad"]);
-  const body = kv(rows) + '<pre class="inspector-json">' + esc(JSON.stringify(gate, null, 2)) + "</pre>";
+  if (!two && typeof b === "number") rows.push(["旋转角", fmt(b, 6) + " rad · " + fmt(b * 180 / Math.PI, 3) + "°"]);
+  const body = kv(rows) + (editing ? gateForm(index) : "");
   openInspector("门 " + name.toUpperCase() + " · q" + a + (two ? "+q" + b : ""), body, gate);
 }
 
@@ -1308,6 +1381,149 @@ document.addEventListener("keydown", (event) => {
   actionable.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 });
 
+// The frozen record remains the sole source of search and measurement data.
+let editing = false, draft = [], placement = [], drawing, original, undoStack = [];
+let previewQueue = Promise.resolve(), serial = 0, baseline, drag;
+function startDraft(record) {
+  if (original !== record) {
+    original = record;
+    draft = record.gates.slice();
+    undoStack = [];
+    editing = false;
+    baseline = null;
+  }
+  displayDraft();
+}
+
+function displayDraft() {
+  const c = original.config;
+  $("circuit-section").classList.toggle("editing", editing);
+  write("mode", editing ? "查看原版" : undoStack.length ? "返回副本" : "编辑副本");
+  $("mode").setAttribute("aria-pressed", editing);
+  write("circuit-title", editing ? "编辑副本" : "原始线路");
+  $("undo").disabled = $("resetDraft").disabled = !undoStack.length;
+  $("palette").innerHTML = c.gates.map(g => '<button data-add="'+esc(g)+'" title="拖到线路或点击追加">'+esc(g.toUpperCase())+'</button>').join("");
+  draw({...original, gates: editing ? draft : original.gates});
+  write("feedback", editing ? "拖门到目标线，点击修改。空位自动紧排，切换记录或刷新会清除副本。" : "");
+  const ticket = ++serial;
+  if (!editing) return;
+  const gates = draft;
+  const resources = Object.fromEntries(["initial","budget","steps","seed","depth","limit","edges","gates"].map(k=>[k,c[k]]));
+  const preview = gates => api("/preview", {task:c.task, resources, gates});
+  const lines = original.qasm.split("\n").slice(0,4);
+  for (const [name,a,b] of gates) {
+    lines.push(name + (name.startsWith("r") ? "("+b+")" : "")+" q["+a+"]"+(TWO.has(name)?",q["+b+"]":"")+";");
+  }
+  downloadLink("draftFile",lines.join("\n"),"draft.qasm");
+  write("compare","正在模拟 · "+gates.length+" 个门");
+  previewQueue = previewQueue.then(async () => {
+    if (ticket !== serial) return;
+    const base = baseline || await preview(original.gates);
+    if (ticket !== serial) return;
+    baseline = base;
+    const next = JSON.stringify(gates) === JSON.stringify(original.gates) ? base : await preview(gates);
+    if (ticket !== serial) return;
+    const label = ({state:"保真度",distribution:"分布相似度",hamiltonian:"能量"})[c.kind] || "最优解概率";
+    const row = (name,r) => "<tr><th>"+name+"</th><td>"+fmt(r.value,6)+"</td><td>"+r.size+"</td><td>"+r.depth+" / "+c.depth+"</td><td>"+r.two+" / "+c.limit+"</td></tr>";
+    $("compare").innerHTML = "<table><thead><tr><th>理想模拟</th><th>"+label+"</th><th>门数</th><th>深度</th><th>双比特门</th></tr></thead><tbody>"+row("原版",base)+row("副本",next)+"</tbody></table>";
+  }).catch(e=>{ if(ticket === serial) write("compare","模拟失败 · "+e.message); });
+}
+$("mode").onclick = () => { if(original){ editing = !editing; displayDraft(); } };
+$("undo").onclick = () => { draft = undoStack.pop(); displayDraft(); };
+$("resetDraft").onclick = () => commitDraft(original.gates.slice());
+function commitDraft(next) {
+  const c = original.config, levels = Array(c.n).fill(0);
+  let pairs = 0;
+  for (const [name,a,b] of next) {
+    if (TWO.has(name)) {
+      if (!c.edges.some(([i,j])=>i===a && j===b)) return write("feedback","不支持该有向连接，请选择相邻的可用比特。");
+      levels[a] = levels[b] = Math.max(levels[a], levels[b])+1;
+      pairs++;
+    } else levels[a]++;
+  }
+  if (Math.max(...levels)>c.depth || pairs>c.limit) return write("feedback","超过原配置的深度或双比特门上限，未修改。");
+  undoStack.push(draft);
+  draft = next;
+  displayDraft();
+  return true;
+}
+function gateForm(index) {
+  const [name,a,b] = draft[index];
+  const wire = (id,value) => '<select id="'+id+'">'+Array.from({length:original.config.n},(_,i)=>'<option value="'+i+'" '+(value===i?"selected":"")+'>q'+i+'</option>').join("")+'</select>';
+  return '<form id="editGate" data-index="'+index+'"><label>作用线 '+wire("wireA",a)+'</label>'+
+    (TWO.has(name)?'<label>第二条线 '+wire("wireB",b)+'</label>':name.startsWith("r")?'<label>旋转角 (rad) <input id="theta" required type="number" step="any" min="-1000000" max="1000000" value="'+b+'"></label>':"")+
+    '<button>应用</button><button type="button" id="removeGate">删除门</button><output id="gateError"></output></form>';
+}
+$("inspector-body").onsubmit = e => {
+  e.preventDefault();
+  const i = Number(e.target.dataset.index), next = draft.slice();
+  next[i] = [draft[i][0],Number($("wireA").value),$("wireB")?Number($("wireB").value):$("theta")?Number($("theta").value):null];
+  if (commitDraft(next)) $("inspector").close();
+  else write("gateError",$("feedback").textContent);
+};
+$("inspector-body").addEventListener("click",e=>{
+  if (e.target.id !== "removeGate") return;
+  removeGate(Number($("editGate").dataset.index));
+  $("inspector").close();
+});
+function removeGate(index) { commitDraft(draft.filter((_,i)=>i!==index)); }
+
+function placeGate(name,index,a,layer) {
+  const edges = original.config.edges;
+  let b = index == null ? (name.startsWith("r") ? Math.PI/2 : null) : draft[index][2];
+  if (TWO.has(name)) {
+    const options = edges.filter(([q])=>q===a);
+    if (!options.length) return write("feedback","该线没有可用的出边。");
+    if (!options.some(([,q])=>q===b)) b = options[0][1];
+  }
+  const ordered = placement.filter(p=>p.index!==index).sort((x,y)=>x.layer-y.layer);
+  const pos = ordered.filter(p=>p.layer<layer).length;
+  const next = ordered.map(p=>draft[p.index]);
+  next.splice(pos,0,[name,a,b]);
+  commitDraft(next);
+}
+$("palette").onclick = e => {
+  const name = e.target.dataset.add;
+  if (name) placeGate(name,null,TWO.has(name)?original.config.edges[0]?.[0]:0,Infinity);
+};
+const stage = $("circuit-section");
+stage.addEventListener("pointerdown",e=>{
+  const source = e.target.closest("[data-add],[data-gate]");
+  if (!source || !editing || e.button!==0 || !e.isPrimary) return;
+  const index = source.hasAttribute("data-gate") ? Number(source.dataset.gate) : null;
+  drag = {source,index,name:source.dataset.add || draft[index][0],x:e.clientX,y:e.clientY,id:e.pointerId};
+});
+document.addEventListener("pointermove",e=>{
+  if (!drag || drag.id!==e.pointerId) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
+    stage.setPointerCapture(e.pointerId);
+    drag.ghost = document.createElement("span");
+    drag.ghost.className = "drag-gate";
+    document.body.append(drag.ghost);
+  }
+  const point = new DOMPoint(e.clientX,e.clientY).matrixTransform(canvasView.firstElementChild.getScreenCTM().inverse());
+  drag.a = Math.round((point.y-drawing.top)/drawing.lane);
+  drag.layer = 1+Math.max(0,Math.floor((point.x-drawing.left)/drawing.pitch));
+  drag.ghost.style.left = e.clientX+8+"px";
+  drag.ghost.style.top = e.clientY+8+"px";
+  drag.ghost.textContent = drag.name.toUpperCase() + (drag.a>=0 && drag.a<original.config.n?" · q"+drag.a:"");
+});
+function cancelDrag() { drag?.ghost?.remove(); drag = null; }
+document.addEventListener("pointercancel",cancelDrag);
+document.addEventListener("pointerup", e=>{
+  if (!drag || drag.id!==e.pointerId) return;
+  const {ghost,index,name,a,layer} = drag;
+  cancelDrag();
+  if (!ghost) return;
+  const target = document.elementFromPoint(e.clientX,e.clientY);
+  if (index!=null && target?.closest("#trash")) removeGate(index);
+  else if (target?.closest("#circuit") && a>=0 && a<original.config.n) placeGate(name,index,a,layer);
+});
+document.addEventListener("click",e=>{
+  const link = e.target.closest('a[href^="#"]');
+  if (link && $("analysisPanel").contains($(link.hash.slice(1)))) $("analysisPanel").open = true;
+},true);
 const initialTask = new URLSearchParams(location.search).get("task");
 const initialPromise = initialTask
   ? refresh(initialTask, initialTask.startsWith("demo-"))

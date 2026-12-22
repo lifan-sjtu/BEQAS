@@ -4,6 +4,12 @@
 
 ![BEQAS 工作台](docs/workbench.png)
 
+点击「编辑副本」，从门栏拖到目标线，左右移动改变执行顺序，上下移动改变比特。空位自动紧排。点击门可修改角度或双比特连线，拖到删除区可移除。副本遵守原记录的资源限制，支持撤销、还原和 QASM 下载。刷新或切换运行记录会清空副本。
+
+对比表对两条线路使用同一初态做理想模拟，分别报告保真度、分布相似度、能量或最优解概率。编辑不追加 shots。原始搜索、预算和独立复测保存在折叠报告里。
+
+浏览器回归测试需启动本地服务并安装 Edge 和 Node.js。在项目目录执行 `npm install --no-save --package-lock=false playwright-core`，再运行 `node tests/workbench.cjs` 和 `node tests/editor.cjs`。
+
 在项目根目录激活 deqas，运行 `python -m experiments.studio`，访问 [本地工作台](http://127.0.0.1:8765/tasks)。选择样例或编辑目标，指定输入态、门集、硬件连边、深度、双比特门上限、预算和 SPSA 步数。结果区显示实际运行的配置。QASM 只表示线路变换，输入态和测量设置见 JSON。
 
 Agent 可选。仅点击建模时，题目才发给本机登录的 Codex CLI 或用户选择的 Chat Completions 服务。请核对原题与模型，特别是图边是否遗漏。独立求解器不需要模型凭据。只在本机使用该开发服务。
