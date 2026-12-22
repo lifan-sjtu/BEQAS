@@ -9,12 +9,13 @@ ACTIONS = ("add", "drop", "replace", "rewire", "train", "stop")
 
 
 class Bandit:
-    def __init__(self, seed, features=10):
+    def __init__(self, seed, features=10, actions=ACTIONS):
+        self.actions = tuple(actions)
         self.random = np.random.default_rng([seed, 123])
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(seed)
             self.net = nn.Sequential(
-                nn.Linear(features + len(ACTIONS), 24), nn.Tanh(), nn.Linear(24, 1)
+                nn.Linear(features + len(self.actions), 24), nn.Tanh(), nn.Linear(24, 1)
             )
         self.optimizer = torch.optim.Adam(self.net.parameters(), lr=0.01)
         self.buffer = deque(maxlen=256)
@@ -24,7 +25,7 @@ class Bandit:
         if not legal:
             raise ValueError("empty mask")
         x = torch.tensor(
-            [list(state) + [float(k == a) for k in ACTIONS] for a in legal], dtype=torch.float32
+            [list(state) + [float(k == a) for k in self.actions] for a in legal], dtype=torch.float32
         )
         with torch.no_grad():
             scores = self.net(x).flatten()

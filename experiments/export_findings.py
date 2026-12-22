@@ -1,12 +1,14 @@
 """Render the project's Chinese findings, with explicit page boundaries."""
 from pathlib import Path
+import sys
 from docx import Document
 from docx.shared import Cm, Pt, RGBColor
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
-root = Path("docs/formal_v2")
+version = "v3" if "--v3" in sys.argv else "v2"
+root = Path("docs") / f"formal_{version}"
 doc = Document()
 section = doc.sections[0]
 section.page_width = Cm(21)
@@ -38,7 +40,7 @@ def para(p, before=0, after=6, height=17):
 
 run(
     para(section.header.paragraphs[0]),
-    "BEQAS     /     项目成果与实验验证                                      算法研究分支     ·     FORMAL V2",
+    f"BEQAS     /     项目成果与实验验证                                      算法研究分支     ·     FORMAL {version.upper()}",
     9,
     True,
     "637683",

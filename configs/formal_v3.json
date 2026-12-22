@@ -1,0 +1,13 @@
+{
+  "base": "9c848d7da3fc9a361a26680fc4238e18659e54e0",
+  "reference": ["frozen","v2","v2_starts"],
+  "controls":["locked_structure","locked_budget","uniform_short","classic"],
+  "matched": ["random","structure","allocation","both","short","rule","single","no_restart","no_race","inherit","coarse","no_signal"],
+  "batches":{"10240":128,"30720":192,"99840":384},
+  "capacity":8,
+  "finalists":3,
+  "primary":"mean signed normalized gap; paired by seed; average all 54 cells per seed",
+  "effects":[["structure","random"],["allocation","random"],["both","structure"],["both","allocation"],["both","random"],["both","short"],["both","rule"]],
+  "screen_fraction":0.8,
+  "verification_fraction":0.1
+}

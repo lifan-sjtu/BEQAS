@@ -1,6 +1,12 @@
 # BEQAS
 
-## 4、6、8 比特正式对照与消融
+## 多起点候选池与动态预算分配 · 第三轮
+
+[成果报告](docs/formal_v3/report.md) · [PDF](docs/formal_v3/BEQAS-report.pdf) · [Word](docs/formal_v3/BEQAS-report.docx) · [原始数据与复现](docs/formal_v3/README.md)
+
+4、6、8 比特共 10,260 次运行。双学习版平均归一化误差从上轮的 0.69123 降至 0.45487，冻结原版为 0.36474，统一条件下的随机结构固定短包为 0.42511。结构学习与预算学习均未显示可靠的独立收益。工作台继续使用原求解器。
+
+## 4、6、8 比特正式对照与消融 · 第二轮
 
 [项目目标与成果报告](docs/formal_v2/report.md) · [PDF](docs/formal_v2/BEQAS-report.pdf) · [Word](docs/formal_v2/BEQAS-report.docx) · [原始数据与复现步骤](docs/formal_v2/README.md)
 
