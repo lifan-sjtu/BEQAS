@@ -62,7 +62,7 @@ def resources(gates, n):
 def solve(cfg):
     start = time.perf_counter()
     n, budget, depth, limit, seed = (int(cfg[k]) for k in ("n","budget","depth","limit","seed"))
-    if not (2<=n<=8 and 500<=budget<=50000 and 1<=depth<=24 and 0<=limit<=32 and 0<=seed<=999999):
+    if not (2<=n<=8 and 500<=budget<=1000000 and 1<=depth<=64 and 0<=limit<=256 and 0<=seed<=999999):
         raise ValueError("range")
     initial, target = (state(cfg[k], n) for k in ("initial","target"))
     names = sorted(set(cfg["gates"]))

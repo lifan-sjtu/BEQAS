@@ -71,7 +71,7 @@ def solve(c):
         edges,qubo,ising = model(kind,n,c["graph"])
     names = sorted(set(c["gates"]))
     links = sorted(set(tuple(e) for e in c["edges"]))
-    if not (500<=budget<=100000 and 1<=depth<=32 and 0<=limit<=64 and 0<=seed<=999999
+    if not (500<=budget<=1000000 and 1<=depth<=64 and 0<=limit<=256 and 0<=seed<=999999
             and set(names)<=SINGLE|TWO and all(type(a)==type(b)==int and 0<=a<n and 0<=b<n and a!=b for a,b in links)):
         raise ValueError("请核对预算、门集及硬件连接")
     names = [g for g in names if g in SINGLE or (links and limit)]

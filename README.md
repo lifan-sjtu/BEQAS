@@ -43,7 +43,7 @@ python -m experiments.research_report
 在项目根目录激活 deqas，运行 `python -m experiments.studio`，访问 [本地工作台](http://127.0.0.1:8765/tasks)。
 
 1. **题目分析**　输入问题或填入示例。点击「分析题目」，核对 Agent 的解释和标准化任务。
-2. **资源限制**　确认模型，指定初态、预算、深度、门集和硬件连接。点击「开始求解」。
+2. **资源限制**　确认模型，指定初态、预算（500–1,000,000 shots）、SPSA 步数（1–10）、深度（1–64，最多 256 个双比特门）、门集和硬件连接。点击「开始求解」。
 3. **求解结果**　查看原始线路、独立复测和实际消耗。展开报告可查看收敛过程和预算明细。
 4. **手动编辑**　在副本里调整门和参数，比较模拟指标。可随时返回原始结果。
 
@@ -131,5 +131,5 @@ M3 自适应变异、H2 和真实硬件仍属于任务书中的可选扩展；�
 
 2026-12-23 对旧 B0/B1/B2/M1/M2/A1 路径做了一次定点修复：B2 默认使用 active population 的锦标赛父代选择（`parent_selection=uniform` 可复现旧随机行为）；结构变异后子代继承 SPSA 优化步数；新增旋转门从 0 角度开始；`move_gate` 真正执行局部重排；SPSA 事件额外记录差值/梯度标准误、梯度 SNR，并可用 `spsa_min_snr` 暂停低信噪比更新。
 
-随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **81 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。
+随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **82 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。
 

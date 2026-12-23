@@ -122,7 +122,7 @@
 ## 验证与可复现结果
 
 - GA 修复前基线：`pytest -q` 为 **60 passed**；GA 修复后曾为 **67 passed**。
-- 当前全量：`pytest -q` 为 **81 passed in 71.78s**（2026-12-23，已包含新噪声/编译/shot-adaptive/DQAS 测试）。
+- 当前全量：`pytest -q` 为 **82 passed in 18.92s**（2026-12-23，已包含新噪声/编译/shot-adaptive/DQAS 测试）。
 - `python -m compileall -q src experiments tests`：通过。
 - 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停；噪声模型/解析，DAG/化简/RZZ/SWAP/路由等价性，shot-adaptive 计费与分布目标拒绝，DQAS REINFORCE/合法操作池/final reserve。
 - 同预算 4 比特 smoke（`configs/ising4.yaml`，seed 0，结果在 gitignored `results/ga-audit/`）：

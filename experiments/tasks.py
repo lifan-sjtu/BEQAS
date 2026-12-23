@@ -82,9 +82,9 @@ def configuration(task, resources):
     require(all(type(resources[k]) is int for k in ("seed","budget","limit","depth")),"资源数值必须为整数")
     require(isinstance(resources["gates"],list) and isinstance(resources["edges"],list),"门集和连接必须为列表")
     n = task["n_qubits"]
-    require(type(resources.get("steps",1)) is int and 1<=resources.get("steps",1)<=3 and
-            500<=resources["budget"]<=100000 and 0<=resources["seed"]<=999999 and
-            1<=resources["depth"]<=32 and 0<=resources["limit"]<=64,"资源超出范围")
+    require(type(resources.get("steps",1)) is int and 1<=resources.get("steps",1)<=10 and
+            500<=resources["budget"]<=1000000 and 0<=resources["seed"]<=999999 and
+            1<=resources["depth"]<=64 and 0<=resources["limit"]<=256,"资源超出范围")
     require(isinstance(resources["initial"],str),"初态应为字符串")
     dec = task.get("decoder",{})
     return dict(resources,n=n,kind=dec.get("type",task["objective"]["type"]),graph=dec.get("graph",""),task=task)

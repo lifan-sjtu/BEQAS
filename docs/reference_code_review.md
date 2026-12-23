@@ -55,7 +55,7 @@
 
 - 本轮修改前：`pytest -q` = **67 passed**。
 - 本轮新增测试：`tests/test_noise.py`、`tests/test_compiler.py`、`tests/test_shot_adaptive.py`、`tests/test_dqas.py`。
-- 当前全量：`pytest -q` = **81 passed in 71.78s**（2026-12-23）。
+- 当前全量：`pytest -q` = **82 passed in 18.92s**（2026-12-23）。
 - `python -m compileall -q src experiments tests`：通过。
 - 噪声：手动验证 `amp_damp=1`、`depolarizing=0.2`、`readout=1`；测试覆盖 ideal/noisy 区分、`NoiseModel` 解析和统计结果。
 - 编译：测试覆盖 DAG 层级、零角/同轴/自逆化简、RZZ/SWAP 展开、非相邻 CNOT 路由、映射恢复、有向边拒绝，以及用 DeepQuantum 状态比较的等价性。

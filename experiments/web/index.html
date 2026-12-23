@@ -83,12 +83,12 @@
           <div class="field-grid">
             <label class="field">初始态<input id="initial" required autocomplete="off" spellcheck="false"></label>
             <label class="field">随机种子<input id="seed" type="number" min="0" max="999999" required></label>
-            <label class="field">测量预算 · shots<input id="budget" type="number" min="500" max="100000" required></label>
-            <label class="field">SPSA 步数<input id="steps" type="number" min="1" max="3" required></label>
-            <label class="field">最大深度<input id="depth" type="number" min="1" max="32" required></label>
-            <label class="field">双比特门上限<input id="limit" type="number" min="0" max="64" required></label>
+            <label class="field">测量预算 · shots<input id="budget" type="number" min="500" max="1000000" required></label>
+            <label class="field">SPSA 步数<input id="steps" type="number" min="1" max="10" required></label>
+            <label class="field">最大深度<input id="depth" type="number" min="1" max="64" required></label>
+            <label class="field">双比特门上限<input id="limit" type="number" min="0" max="256" required></label>
           </div>
-          <p class="field-help">预算的 10% 保留给冻结后的独立复测。初态可填基态串、zero、plus、ghz、w 或空格分隔的复振幅；线路只统计变换门。</p>
+          <p class="field-help">预算的 10% 保留给冻结后的独立复测；可设最多 1,000,000 shots、10 步 SPSA、深度 64 和 256 个双比特门。初态可填基态串、zero、plus、ghz、w 或空格分隔的复振幅；线路只统计变换门。</p>
         </fieldset></details>
 
         <details class="setup" open><summary>门与硬件</summary><fieldset>

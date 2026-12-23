@@ -19,6 +19,17 @@ def test_task_contract():
         compile_task(task)
 
 
+def test_resource_ceiling():
+    task = pack(json.loads(Path("configs/maxcut-agent.json").read_bytes()))
+    resources = json.loads(Path("configs/resources6.json").read_bytes())
+    relaxed = dict(resources, budget=1000000, steps=10, depth=64, limit=256)
+    assert configuration(task, relaxed)["budget"] == 1000000
+    with pytest.raises(ValueError):
+        configuration(task, dict(relaxed, budget=1000001))
+    with pytest.raises(ValueError):
+        configuration(task, dict(relaxed, steps=11))
+
+
 def test_binary():
     task = pack(dict(n=2,decoder="binary",graph="",offset=2,terms="1 ZI\n-2 ZZ",direction="min",issue=""))
     q = compile_task(task)[1]

@@ -97,14 +97,14 @@ def design(values):
         task["pauli"] = str(values["pauli"])
     from beqas.quantum.hamiltonian import from_task, group_qwc
     groups = len(group_qwc(from_task(task)))
-    cx = number("cx", 0, 16) if edges else 0
+    cx = number("cx", 0, 256) if edges else 0
     if kind == "ghz" and cx < n - 1:
         raise ValueError("GHZ 至少需要 n−1 个 CNOT")
     cfg["search"]["space"] = dict(topology=topology, edges=edges if cx else [],
                                   rz=values.get("rotation") != "ry")
-    cfg["search"].update(method=method, budget=number("budget", 1000, 50000),
-                         max_depth=number("depth", 1, 16), max_cnot=cx,
-                         spsa_steps=number("steps", 1, 3), max_iterations=5000)
+    cfg["search"].update(method=method, budget=number("budget", 500, 1000000),
+                         max_depth=number("depth", 1, 64), max_cnot=cx,
+                         spsa_steps=number("steps", 1, 10), max_iterations=5000)
     if groups * 32 * (9 + 2 * cfg["search"]["spsa_steps"]) > cfg["search"]["budget"] * 0.9:
         raise ValueError("预算不足以初始化并完成一轮搜索，请增加 shots")
     with tempfile.TemporaryDirectory() as tmp:
@@ -218,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
                     job = subprocess.run(
                         [sys.executable, "-m", "experiments.solve_task", str(ROOT / "results/tasks" / name)],
                         input=json.dumps(dict(task=body["task"], resources=body["resources"])).encode(),
-                        env=env, capture_output=True, cwd=ROOT, timeout=300)
+                        env=env, capture_output=True, cwd=ROOT, timeout=1200)
                 except subprocess.TimeoutExpired:
                     return self.reply("搜索超时，请降低预算或比特数", 504)
                 if job.returncode:
