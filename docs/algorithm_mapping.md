@@ -122,14 +122,21 @@
 ## 验证与可复现结果
 
 - GA 修复前基线：`pytest -q` 为 **60 passed**；GA 修复后曾为 **67 passed**。
-- 当前全量：`pytest -q` 为 **82 passed in 18.92s**（2026-12-23，已包含新噪声/编译/shot-adaptive/DQAS 测试）。
+- 当前全量：`pytest -q` 为 **85 passed in 83.03s**（2026-12-23，已包含新噪声/编译/shot-adaptive/DQAS/基线套件测试）。
 - `python -m compileall -q src experiments tests`：通过。
-- 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停；噪声模型/解析，DAG/化简/RZZ/SWAP/路由等价性，shot-adaptive 计费与分布目标拒绝，DQAS REINFORCE/合法操作池/final reserve。
+- 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停；噪声模型/解析，DAG/化简/RZZ/SWAP/路由等价性，shot-adaptive 计费与分布目标拒绝，DQAS REINFORCE/合法操作池/final reserve；同预算基线的固定 HEA 合法性、可复现性、账户/指标范围与汇总。
 - 同预算 4 比特 smoke（`configs/ising4.yaml`，seed 0，结果在 gitignored `results/ga-audit/`）：
   - B1：spent 9960，search −3.9375，confirmed −3.72，52 candidates，termination `insufficient_budget_for_complete_candidate`，父代 `random`。
   - B2：spent 9832，search −4.4375，confirmed −3.68，52 candidates，父代 `tournament`，历史优化步数出现 0 至 5。
   - M2：spent 9896，search −3.2864，confirmed −3.196，27 candidates，父代 `tournament`。
   - 这些只是链路与语义 smoke，不是性能排名，也不足以证明 B2 优于其他方法。
+
+## 同预算基线套件
+
+- 实现：`experiments/baselines.py`（`fixed_hea`、`random`、`evolution`、`m2`、`dqas`）；测试：`tests/test_baselines.py`。所有方法接受同一任务/种子/总 shots 和相同最终 10% 预留，离线精确指标只在冻结后计算。
+- 协议与文献：`docs/baseline_protocol.md`；其中记录 QAS-Bench、BenchRL-QAS、HamQASBench、ADAPT-VQE、DQAS、QuantumNAS 等对评测设计的启示。
+- 首轮 6 比特 Heisenberg 30,000-shot、3 种子预检：M2 平均归一化误差 0.39576、深度 2.0、双门 0.33；fixed_hea 0.48346/11.0/10.0，random 0.61999，evolution 0.45482，dqas 0.75116。原始表见 `docs/baseline_pilot_heisenberg6/`。
+- 这 3 个种子只是接口与预算链路预检，不能宣称性能优势；M2 实际花 29,976 shots（分组下限留下余量），其他方法为 30,000，所有结果均由记录实际 `spent`。
 
 ## 尚未完成的指导书内容
 
@@ -140,7 +147,7 @@
 - P5：旧 GA 的多保真/早停；Optuna successive-halving 独立 pruner 的接入。
 - P6：工作台露出噪声配置、真实硬件标定与多种子含噪/无噪同预算对照；Aer 仅作为交叉参考。
 - 外部参考：低星研究仓库 clone 失败或未验证，不能作为实现依据；高星仓库证据见 `docs/reference_code_review.md`。
-- 任务覆盖：MaxCut、Ising、Bell/分布目标已有；Heisenberg、H2/LiH 和 QAS-Bench 外部基线仍需后续实现。
+- 任务覆盖：MaxCut、Ising、Bell/分布目标和 6 比特 Heisenberg 基准已有；QAS-Bench 任务、H2/LiH、10 比特压力测试以及 10 种子正式基线矩阵仍未完成。
 
 ## 复现
 

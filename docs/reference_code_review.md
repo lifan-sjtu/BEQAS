@@ -1,6 +1,6 @@
 # 参考实现与源码审查记录
 
-审查日期：2026-12-23。代码基线：`862641b`（`research/trainable-beqas`）；本轮新增了噪声后端、shot-adaptive 优化、DQAS 策略和 DAG/编译/路由，尚未提交。本轮只复用公开算法的思想，不复制外部仓库源码，也不引入 Qiskit、PennyLane、TensorCircuit、BQSKit、Optuna 的运行时依赖；主模拟器仍是 DeepQuantum 4.5.0。
+审查日期：2026-12-23。代码基线：`862641b`（`research/trainable-beqas`），基线之后新增了噪声后端、shot-adaptive 优化、DQAS 策略、DAG/编译/路由以及同预算基线套件。本轮只复用公开算法的思想，不复制外部仓库源码，也不引入 Qiskit、PennyLane、TensorCircuit、BQSKit、Optuna 的运行时依赖；主模拟器仍是 DeepQuantum 4.5.0。
 
 ## 1. 审查范围与方法
 
@@ -46,6 +46,7 @@
 | `src/beqas/optimization/__init__.py` | Trial/参数优化 | 新增 `ShotAdaptiveOptimizer`；`Trial.shot_adaptive` 按稳定 ID 持久化。 |
 | `src/beqas/learning/dqas.py` | 结构策略 | 新增 DQAS REINFORCE 适配器；尚未进入 `joint.py`/`pooled.py` 的默认方法列表。 |
 | `src/beqas/circuits/compiler.py` | DAG/化简/路由 | 新增；尚未改变旧 `Genome` 搜索空间。 |
+| `experiments/baselines.py`、`tests/test_baselines.py` | 统一评测 | 新增固定 HEA、随机结构、局部演化、M2、DQAS 的同预算 runner、离线指标和汇总；3 种子 Heisenberg 预检写入 `docs/baseline_pilot_heisenberg6/`。 |
 
 ## 4. 低星/历史参考的定位
 
@@ -54,19 +55,20 @@
 ## 5. 验证记录
 
 - 本轮修改前：`pytest -q` = **67 passed**。
-- 本轮新增测试：`tests/test_noise.py`、`tests/test_compiler.py`、`tests/test_shot_adaptive.py`、`tests/test_dqas.py`。
-- 当前全量：`pytest -q` = **82 passed in 18.92s**（2026-12-23）。
+- 本轮新增测试：`tests/test_noise.py`、`tests/test_compiler.py`、`tests/test_shot_adaptive.py`、`tests/test_dqas.py`、`tests/test_baselines.py`。
+- 当前全量：`pytest -q` = **85 passed in 83.03s**（2026-12-23）。
 - `python -m compileall -q src experiments tests`：通过。
 - 噪声：手动验证 `amp_damp=1`、`depolarizing=0.2`、`readout=1`；测试覆盖 ideal/noisy 区分、`NoiseModel` 解析和统计结果。
 - 编译：测试覆盖 DAG 层级、零角/同轴/自逆化简、RZZ/SWAP 展开、非相邻 CNOT 路由、映射恢复、有向边拒绝，以及用 DeepQuantum 状态比较的等价性。
 - shot-adaptive：测试覆盖实际计费、Trial 状态继承、final reserve 不动、distribution 拒绝和预算不足返回失败。
 - DQAS：测试覆盖手算 REINFORCE 更新、结构参数、合法操作池、实际 shots 与最终冻结；手动 2-qubit GHZ 实验曾用 5000 shots（final 500）找到 `h0,cx01`。
+- 同预算基线：`tests/test_baselines.py` 验证固定 HEA 合法性与可复现性、五种方法的预算/约束/指标范围、DQAS 重复性及汇总；6 比特 Heisenberg、30,000 shots、3 种子预检的原始表在 `docs/baseline_pilot_heisenberg6/`，协议见 `docs/baseline_protocol.md`。
 - 这些是新机制的正确性/计费验证，不是 B2/策略性能排名；没有做 10 种子统计。
 
 ## 6. 未完成与下一步
 
 1. 把 `compiler.py` 的 DAG/门集接入 `Genome`/Builder 搜索，而不是只作为独立优化器；同步处理 RZZ 的门集声明和成本。
-2. 把 DQAS 与 `joint.py`/`pooled.py` 的调度和候选池对齐，取得同任务、同初始化和同预算的多种子对照；在此之前不声称优于 bandit/SPSA 基线。
+2. 把 DQAS 与 `joint.py`/`pooled.py` 的调度和候选池对齐，并扩展现有 3 种子预检为 10 种子、多任务/多预算的正式对照；在此之前不声称优于 bandit/SPSA 基线。固定 HEA、随机结构、局部演化、M2 与 DQAS 的统一 runner 已加入 `experiments.baselines`，其首轮结果只作为预检。
 3. 将 Optuna 的 successive-halving rung 晋升语义与现有 cohort race 做独立实现/对照；TorchQuantum 的 shared supernet 暂未移植，需先确定参数共享约束。
 4. 工作台默认仍是旧求解器/理想后端；如要让噪声可配置，需要在任务资源/CLI 中显式暴露并保持最终确认独立计费。
 5. P3 的 barren plateau 大样本扫描、H2/LiH、10 比特压力测试和真实硬件仍未完成。

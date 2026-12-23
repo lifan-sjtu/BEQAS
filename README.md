@@ -117,6 +117,7 @@ conda run -n deqas python -m experiments.summarize --root results
 - 统一求解器：同一 `Objective` 接口支持 Hamiltonian、目标量子态和目标概率分布；M2 动态预算与 SPSA 参数优化直接集成在 `experiments.solve_task`，无需模型 Agent。
 - 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史。界面采用实验记录风格，支持悬浮提示、点击跳转、门/节点/事件/SPSA 详情、`?task=` 深链、记录过滤和复制；界面设计参考见 `skills/ui/`。
 - P4/P6：新增 TensorCircuit 风格 DQAS（逐层结构 logits + REINFORCE）；DeepQuantum 密度矩阵噪声后端支持 depolarizing、振幅/相位阻尼和读出翻转，工作台默认仍为 ideal。
+- 同预算基线：`experiments.baselines` 提供 fixed HEA、随机结构、局部演化、M2 与 DQAS 的统一预算对照，记录实际 shots、最终线路、离线归一化误差/保真度/TV、深度与双门数；首轮 6 比特 Heisenberg 预检见 [同预算基线协议](docs/baseline_protocol.md)。正式 10 种子矩阵和 ADAPT-VQE/supernet 基线尚未完成，不把 3 种子预检写成性能结论。
 - 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计；本轮以高星仓库（PennyLane、Qiskit、TensorCircuit、BQSKit、Optuna、TorchQuantum、DeepQuantum）为源码证据，低星仓库仅保留历史审计。
 
 M3 自适应变异、H2 和真实硬件仍属于任务书中的可选扩展；本轮新增的噪声后端、编译器和 DQAS 是独立可测试机制，不等同于完整 M3 或已证明的性能收益。
@@ -125,11 +126,26 @@ M3 自适应变异、H2 和真实硬件仍属于任务书中的可选扩展；�
 
 搜索包不会导入 `beqas.analysis.exact`。DeepQuantum 后端内部可以从状态向量构造有限 shots 随机样本，但只向上层返回计数，搜索器无法读取概率或精确期望值。最终确认在选择冻结后进行，禁用历史缓存，且确认结果不触发重新选择。
 
-详细说明见 [设计文档](docs/design.md)、[V3 算法映射与实现状态](docs/algorithm_mapping.md)、[参考实现与源码审查](docs/reference_code_review.md)、[参考仓库审计](docs/reference-audit.md) 与[双规模实际预检结果](docs/preflight-results.md)。
+详细说明见 [设计文档](docs/design.md)、[V3 算法映射与实现状态](docs/algorithm_mapping.md)、[参考实现与源码审查](docs/reference_code_review.md)、[同预算基线协议](docs/baseline_protocol.md)、[参考仓库审计](docs/reference-audit.md) 与[双规模实际预检结果](docs/preflight-results.md)。
+
+需要更有挑战性的测试题时，可使用 [6 比特海森堡链基准](examples/heisenberg6/README.md)：其精确基态能量为 **−9.974308535551685**，基态需要真实纠缠，无法用类似 MaxCut 样例的深度 1 乘积线路通过。配置见 `configs/heisenberg6.task.json` 与 `configs/heisenberg6.resources.json`。
+
+## 同预算基线
+
+`experiments.baselines` 在同一任务、种子、门集、拓扑、深度/双门限制和总 shots 下比较固定 HEA、随机结构、局部演化、当前 M2 与 DQAS；精确态矢只在最终线路冻结后作为离线指标。命令、指标定义、公平性限制和文献依据见 [同预算基线协议](docs/baseline_protocol.md)，首轮 6 比特预检表见 [baseline_pilot_heisenberg6](docs/baseline_pilot_heisenberg6/runs.csv)。
+
+```powershell
+python -m experiments.baselines configs/heisenberg6.task.json `
+  configs/heisenberg6.resources.json results/baselines/heisenberg6-30k `
+  --methods fixed_hea,random,evolution,m2,dqas `
+  --seeds 0 1 2 --budget 30000 --batch 128 --hea-layers 2 --dqas-layers 4 --force
+```
+
+首轮 30,000 shots、3 种子只是接口与评测预检：M2 平均归一化误差 0.3958、平均深度 2.0，其他方法为 0.4548–0.7512；样本太少，不能据此宣称性能优势。正式结论需要 10 种子、多种任务/规模/预算、ADAPT-VQE 与 supernet 基线以及配对置信区间。
 
 ## 基础遗传算法修复
 
 2026-12-23 对旧 B0/B1/B2/M1/M2/A1 路径做了一次定点修复：B2 默认使用 active population 的锦标赛父代选择（`parent_selection=uniform` 可复现旧随机行为）；结构变异后子代继承 SPSA 优化步数；新增旋转门从 0 角度开始；`move_gate` 真正执行局部重排；SPSA 事件额外记录差值/梯度标准误、梯度 SNR，并可用 `spsa_min_snr` 暂停低信噪比更新。
 
-随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **82 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。
+随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **85 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。
 
