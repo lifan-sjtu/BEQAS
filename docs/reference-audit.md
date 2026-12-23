@@ -2,6 +2,8 @@
 
 审计时间：2026-12-16。提交号来自远端 HEAD，许可证来自 GitHub 仓库元数据。这里只借鉴公开设计和接口，不复制参考仓库源码。`NOASSERTION` 或空白表示仓库元数据不能确认许可证，在进一步人工核对前不得复用代码。
 
+> 历史状态说明（2026-12-23）：本表保留 2026-12-16 的早期调研记录；其中部分仓库星标低、许可证未声明或为 AGPL，只作为历史审计，不再是当前实现来源，也不应作为算法依据。当前高星源码审查、commit、许可证和落地映射见 [reference_code_review.md](reference_code_review.md) 与 [algorithm_mapping.md](algorithm_mapping.md)。未进入该审查的仓库（包括 clone 失败的 TD-QAS、EVOVAQ、awesome-QAS 等）不能声称已阅读或已使用。
+
 | 仓库 | HEAD | 许可证 | 本项目用途 |
 |---|---|---|---|
 | [TuringQ/deepquantum](https://github.com/TuringQ/deepquantum) | `6bf27003994332c5634a69dbc0d360fa9464b444` | Apache-2.0 | 主量子线路框架、测量语义 |

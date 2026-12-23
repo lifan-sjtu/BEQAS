@@ -1,6 +1,6 @@
 # V3 指导书机制映射与实现状态
 
-审查日期：2026-12-23。基线提交：`418a3cf`（`research/trainable-beqas`）。本轮针对基础遗传算法进行修复，没有重跑第二轮 `formal_v2`；已有 `formal_v3` 报告和原始结果保持不变。
+审查日期：2026-12-23。代码基线提交：`862641b`（`research/trainable-beqas`）。本轮包含基础遗传算法修复和一批高星参考仓库驱动的机制补充；没有重跑 `formal_v2`，已有 `formal_v3` 报告和原始结果保持不变。未提交的新模块见 `docs/reference_code_review.md`。
 
 状态含义：**已有** = 代码与测试可核查；**本轮修复** = 本轮补上缺口并通过回归；**部分** = 已有骨架但未达到指导书完整验收；**未实现** = 当前分支没有对应实现。
 
@@ -30,7 +30,8 @@
 | 局部变化只重置受影响参数 | 新增/替换旋转门参数为 0；未变门保留参数；A1 可整体重置 | 部分 | 尚无按门分组的部分重置策略 |
 | SPSA 持久调度 | `spsa_learning_rates`、`optimize_spsa` 使用累计 `optimization_steps` | **本轮修复** | 继承修复后跨代连续 |
 | 可选参数平移 + Adam | `ParameterOptimizer(method="adam")` 使用参数平移梯度和 Adam | 已有 | 研究路径；分布目标只允许 SPSA |
-| 多保真训练预算 | `Meter`/`ParameterOptimizer` 按实际线路调用计费；`pooled.py` 有分段候选预算 | 部分 | 无统一的 early-stop 与不确定性驱动追加训练 |
+| 按参数 shot 自适应（iCANS1） | `src/beqas/optimization/__init__.py` 的 `ShotAdaptiveOptimizer`：参数平移梯度/方差、运行平均 `chi/xi`、按公式分配下一轮 shots；`Trial.shot_adaptive` 持久保存 | **本轮新增** | 参考 PennyLane `shot_adaptive.py`；只允许 Hamiltonian/state，distribution 拒绝；全部通过 `Meter` 计费 |
+| 多保真训练预算 | `Meter`/`ParameterOptimizer` 按实际线路调用计费；`pooled.py` 有分段候选预算 | 部分 | 尚无统一 early-stop；新 shot-adaptive 按参数调整 shots，但不替代多保真调度 |
 | 梯度不确定度 | `SPSAStep`/事件新增 `difference_se`、`gradient_se`、`gradient_snr`、`accepted` | **本轮修复** | `gradient_norm` 仍保留，但不再冒充真实梯度范数 |
 | 低信噪比暂停 | `spsa_min_snr` 配置；低于阈值时不更新并停止后续步 | **本轮修复** | 默认 0 保持旧行为 |
 | 分布式目标上的微分 | 只允许 SPSA 类方案，不用 TV 导数冒充可微 | 已有 | `ParameterOptimizer` 显式拒绝 distribution + Adam |
@@ -45,12 +46,12 @@
 | 删除门 | `delete_gate`、`delete_cnot` | 已有 | |
 | 替换门型 | `replace_gate`、`insert_cnot` | 已有 | |
 | 局部重排 | `move_gate` 真正移动门并保留 ID/参数 | **本轮修复** | 原实现实际上是空操作 |
-| 纠缠门 | 相邻双向 CNOT；参数化 RZZ 编译 | 部分 | CNOT 已有；当前 Genome/Builder 没有 RZZ |
-| 化简/编译 | 重复门合并、零角删除、旋转交换 | 未实现 | 指导书建议后续接到 `circuits/compiler` |
+| 纠缠门 | 相邻双向 CNOT；参数化 RZZ 编译 | 部分 | CNOT 已有；`compiler.py` 可把 RZZ 展开为 CX-RZ-CX，但 Genome/Builder 尚未声明 RZZ |
+| 化简/编译 | `src/beqas/circuits/compiler.py`：依赖 DAG、零角删除、同轴合并、自逆消除、RZZ/SWAP 展开、耦合图最短路 SWAP 路由与 mapping 恢复 | **本轮新增，部分** | 旧 Genome/Builder 搜索尚未使用该编译器；路由是教学型最短路，不是完整 SABRE 启发式 |
 | 合法动作掩码 | `restrict`、`mutate` 先约束后验证；研究路径 `joint.proposals` 构造合法动作 | 已有，部分 | `restrict` 只对 CNOT 拓扑和 Rz 做简化约束；未覆盖完整门集 |
 | 精英保留与多样性 | `select_diverse` + 结构哈希去重；B2 父代锦标赛选择 | **本轮修复** | 见下方 B2 修复 |
 | 父代/动作/参数血缘追溯 | `Candidate.parent`、`Candidate.metadata`；事件记录 parent id | 已有，部分 | 尚无统一的从子代回滚到父代的操作日志 |
-| 理想态/含噪成本分离 | 理想态仅离线分析；搜索使用 sampled objective | 已有 | 工作台后端只走理想有限 shots；研究 `joint.py` 有噪声入口 |
+| 理想态/含噪成本分离 | 理想态仅离线分析；搜索使用 sampled objective；`DeepQuantumBackend` 现支持 density-matrix 噪声 | **本轮增强** | 工作台默认仍为 ideal；新 `NoiseModel` 支持 depolarizing/amp_damp/phase_damp/readout |
 
 ## P3 可训练性在线诊断
 
@@ -69,7 +70,7 @@
 | 指导书要求 | 当前实现 | 状态 | 说明 |
 |---|---|---|---|
 | 上下文 bandit | `src/beqas/learning/scheduler.py` 的 `Scheduler`，四臂 `explore/train/probe/refine` | 已有，部分 | 每臂要求完整计费动作包；`export` 只有数组 |
-| MLP/REINFORCE 策略 | 无对应实现 | 未实现 | 当前是 ridge bandit，不是神经网络策略 |
+| MLP/REINFORCE 策略 | `src/beqas/learning/dqas.py` 的 `DQASPolicy`/`run_dqas`：逐层 softmax 结构 logits + REINFORCE + 可选内层 SPSA；另有原 `Bandit` MLP | **本轮新增，部分** | 参考 TensorCircuit DQAS；尚未并入 `joint.py`/`pooled.py` 默认方法，也不同于完整 MLP contextual policy |
 | 状态特征与动作掩码 | `joint.py` 构造 `proposals` 合法动作；`Scheduler.choose` 接收 features/legal | 部分 | 特征由调用处提供，未统一训练/推理 schema |
 | 转移、动作和奖励日志 | `experiments/pooled.py`/`joint.py` 保存事件和候选记录 | 部分 | 没有 `policy_history.csv` 的统一定义 |
 | 基线比较 | 已有随机结构与经典策略对照 | 部分 | 需运行同预算统计检验才能报告优势 |
@@ -83,6 +84,7 @@
 | 预留/提交/失败保守结算 | `BudgetLedger.reserve/commit`；未知异常按预留上限结算 | 已有 | `tests/test_budget.py` |
 | 最终确认独立预留 | 搜索只花 `B - B_final`，冻结后使用余量 | 已有 | `tests/test_reproduction.py` 与 runner |
 | 候选早停/多保真 | `experiments/pooled.py` 有升/降级与分阶段评估 | 已有，部分 | 旧 GA `runner.py` 仍是单轮预算 |
+| successive-halving 风格 rung | `src/beqas/search/meter.py`、`experiments/pooled.py` 的 cohort/阶段预算；Optuna 的排序晋升语义尚未独立移植 | 部分 | 参考 Optuna `_successive_halving.py`；当前仅保留已有 cohort race，未声称采用 Optuna 实现 |
 | 区间与置信排序 | Hoeffding 区间、保守接受/淘汰；预算不足时标 heuristic ranking | 已有 | 用户可见事件说明 |
 | M1/M2 动态分配 | M1 重叠追加；M2 按组内方差不均等追加 | 已有 | 旧引擎和统一求解器均保留 |
 
@@ -90,10 +92,21 @@
 
 | 指导书要求 | 当前实现 | 状态 | 说明 |
 |---|---|---|---|
-| 有限 shots 与物理噪声分开报告 | 理想后端与 `experiments/joint.py --noise` 分离 | 部分 | 工作台/主后端 `noise_id` 只允许 `ideal` |
-| 退极化、振幅/相位阻尼、读出噪声 | 研究路径有噪声入口，但未覆盖/验证所有模型 | 部分 | `DeepQuantumBackend` 明确拒绝非 ideal |
+| 有限 shots 与物理噪声分开报告 | 理想/噪声由 `DeepQuantumBackend(noise_id=...)` 显式区分；`NoiseModel.is_ideal` | **本轮新增** | 仍只向搜索层返回 counts；工作台默认 ideal |
+| 退极化、振幅/相位阻尼、读出噪声 | `src/beqas/quantum/noise.py` + `DeepQuantumBackend` 的 density-matrix 路径 | **本轮新增** | 使用 DeepQuantum `den_mat=True` 通道；已测试 depol/amp_damp/readout；未做真实硬件标定 |
 | 禁止在线使用精确态矢作为免计量信息 | 搜索只接收 counts/估计；精确模块仅在冻结后 | 已有 | `tests/test_information_isolation.py` |
-| 同预算含噪/无噪对照 | 有研究脚本入口，本轮未重跑完整扫描 | 部分 | 不能声称噪声优势 |
+| 同预算含噪/无噪对照 | 目前有后端/模型测试和研究入口，未做多种子完整扫描 | 部分 | 不能声称噪声下性能优势 |
+
+## 高星参考仓库的落地对照
+
+- **PennyLane**（v0.43.3，`14a45fb...`）：`pennylane/optimize/shot_adaptive.py` 的 iCANS1 运行均值/方差 shots 更新，落到 `ShotAdaptiveOptimizer`；`spsa.py` 的同时扰动—梯度的标准误思想，与旧的 `SPSA` 不确定度记录相互印证。
+- **TensorCircuit**（`b6bbca7...`）：`applications/dqas.py` 的逐层结构概率、`preset_byprob` 采样、REINFORCE 更新，落到 `DQASPolicy`/`run_dqas`；它用 `Meter` 和消费有限 shots，不读取精确态矢。
+- **Qiskit**（`af92376...`）：`DAGCircuit`/`CouplingMap` 的依赖与距离概念，落到 `compiler.py` 的 `build_dag` 和 `route`；当前路由只做最短路 SWAP，不是完整 SABRE。
+- **BQSKit**（`9324d64...`）：局部 gate-set 化简、RZZ/SWAP 展开和 gate 成本统计；QSearch A* 未移植。
+- **Optuna**（`9fa7c9...`）：successive-halving 的候选排序/rung 晋升语义已核对，尚未作为独立 pruner 接入；现有 cohort 调度保持原样。
+- **TorchQuantum**（`8dc3255...`）：shared supernet/`ArchSampler` 已核对；当前 `Bandit` 和 `DQASPolicy` 不是 supernet，不宣称复现 QuantumNAS。
+- **DeepQuantum**（PyPI 4.5.0）：唯一模拟后端；`NoiseModel` 通过 `QubitCircuit(..., den_mat=True)` 与 DeepQuantum 通道实现噪声，通道参数按 `sin(theta)^2` 转换。
+- **Qiskit Aer**：已登记但未作为实现依赖；噪声实验使用 DeepQuantum 自身通道。
 
 ## 本轮修复的基础遗传算法缺陷
 
@@ -108,10 +121,10 @@
 
 ## 验证与可复现结果
 
-- 基线：2026-12-23 修改前 `pytest -q` 为 **60 passed**。
-- 修改后：`pytest -q` 为 **67 passed in 14.22s**（冷启动一次为 18.90s）。
+- GA 修复前基线：`pytest -q` 为 **60 passed**；GA 修复后曾为 **67 passed**。
+- 当前全量：`pytest -q` 为 **81 passed in 71.78s**（2026-12-23，已包含新噪声/编译/shot-adaptive/DQAS 测试）。
 - `python -m compileall -q src experiments tests`：通过。
-- 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停。
+- 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停；噪声模型/解析，DAG/化简/RZZ/SWAP/路由等价性，shot-adaptive 计费与分布目标拒绝，DQAS REINFORCE/合法操作池/final reserve。
 - 同预算 4 比特 smoke（`configs/ising4.yaml`，seed 0，结果在 gitignored `results/ga-audit/`）：
   - B1：spent 9960，search −3.9375，confirmed −3.72，52 candidates，termination `insufficient_budget_for_complete_candidate`，父代 `random`。
   - B2：spent 9832，search −4.4375，confirmed −3.68，52 candidates，父代 `tournament`，历史优化步数出现 0 至 5。
@@ -120,13 +133,13 @@
 
 ## 尚未完成的指导书内容
 
-- P1：统一的多保真训练预算、盲信噪比驱动追加训练、参数平移/SPSA 自动切换。
-- P2：完整门集合（RX/RY/RZ/RZZ 等）、DAG 表示、线路化简和编译成本核算；`move` 进入 research/pooled 路径。
-- P3：完整的正常/停滞/噪声/贫瘠诊断、深度/宽度大样本扫描、统计置信区间和缓解策略。
-- P4：MLP/REINFORCE 策略、统一动作特征 schema、完整 checkpoint 与 `policy_history.csv`。
-- P5：旧 GA 路径的多保真/早停；目前由 research/pooled 路径承担主要调度实验。
-- P6：工作台/主后端的有限噪声模型，退极化/阻尼/读出噪声的系统验收。
-- 外部参考仓库：本轮没有新建隔离环境克隆全部指导书仓库；已有的参考仓库审计见 `docs/reference_code_review.md` 和 `docs/reference-audit.md`，未验证项已标记，不能当作已经复现。
+- P1：多保真训练预算的统一 early-stop；参数平移/SPSA 的自动切换框架（当前由算法选择手动指定）。
+- P2：把 `compiler.py` 接入 Genome/Builder 主搜索；完整 RZZ/X 门演化与成本；`move` 进入 research/pooled 路径。
+- P3：正常/停滞/噪声/贫瘠平台的大样本深度/宽度扫描、统计置信区间与自动缓解策略。
+- P4：DQAS 与 `joint.py`/`pooled.py` 的统一方法/日志 schema；完整 checkpoint 与 `policy_history.csv`。
+- P5：旧 GA 的多保真/早停；Optuna successive-halving 独立 pruner 的接入。
+- P6：工作台露出噪声配置、真实硬件标定与多种子含噪/无噪同预算对照；Aer 仅作为交叉参考。
+- 外部参考：低星研究仓库 clone 失败或未验证，不能作为实现依据；高星仓库证据见 `docs/reference_code_review.md`。
 - 任务覆盖：MaxCut、Ising、Bell/分布目标已有；Heisenberg、H2/LiH 和 QAS-Bench 外部基线仍需后续实现。
 
 ## 复现

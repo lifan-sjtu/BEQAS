@@ -1,4 +1,4 @@
-"""Per-run contextual bandit. No data shared between problem instances."""
+"""Per-run contextual bandit and architecture policies."""
 from collections import deque
 from time import perf_counter
 import numpy as np
@@ -57,3 +57,8 @@ class Bandit:
             ),
             path,
         )
+
+
+from .dqas import DQASPolicy, default_op_pool, run_dqas
+
+__all__ = ["Bandit", "DQASPolicy", "default_op_pool", "run_dqas"]

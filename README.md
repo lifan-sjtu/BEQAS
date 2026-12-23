@@ -112,13 +112,14 @@ conda run -n deqas python -m experiments.summarize --root results
 ## 已实现范围
 
 - P0：变长线路编码、合法性/深度/CNOT 约束、DeepQuantum 有限 shots 后端、QWC 分组、组内协方差统计、统一幂等预算账本、缓存隔离与独立精确诊断。
-- P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、锦标赛演化的均匀预算 B2、SPSA 与稳定 gate ID 参数继承，以及带不确定度记录的 SPSA。
-- P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）；旧 GA 支持局部重排、恒等门初始化与优化步继承。
+- P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、锦标赛演化的均匀预算 B2、SPSA 与稳定 gate ID 参数继承；新增 PennyLane 风格 shot-adaptive（iCANS1）参数优化器，按参数梯度方差在真实预算内分配 shots。
+- P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）；旧 GA 支持局部重排、恒等门初始化与优化步继承；新增独立 `compiler.py`（DAG、零角/同轴/自逆化简、RZZ/SWAP 展开、耦合图最短路路由），尚未接入旧 GA 主搜索。
 - 统一求解器：同一 `Objective` 接口支持 Hamiltonian、目标量子态和目标概率分布；M2 动态预算与 SPSA 参数优化直接集成在 `experiments.solve_task`，无需模型 Agent。
 - 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史。界面采用实验记录风格，支持悬浮提示、点击跳转、门/节点/事件/SPSA 详情、`?task=` 深链、记录过滤和复制；界面设计参考见 `skills/ui/`。
-- 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计。
+- P4/P6：新增 TensorCircuit 风格 DQAS（逐层结构 logits + REINFORCE）；DeepQuantum 密度矩阵噪声后端支持 depolarizing、振幅/相位阻尼和读出翻转，工作台默认仍为 ideal。
+- 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计；本轮以高星仓库（PennyLane、Qiskit、TensorCircuit、BQSKit、Optuna、TorchQuantum、DeepQuantum）为源码证据，低星仓库仅保留历史审计。
 
-M3 自适应变异、H2、噪声和真实硬件属于任务书中的可选扩展，本版未把它们标为已完成。
+M3 自适应变异、H2 和真实硬件仍属于任务书中的可选扩展；本轮新增的噪声后端、编译器和 DQAS 是独立可测试机制，不等同于完整 M3 或已证明的性能收益。
 
 ## 设计边界
 
@@ -128,5 +129,7 @@ M3 自适应变异、H2、噪声和真实硬件属于任务书中的可选扩展
 
 ## 基础遗传算法修复
 
-2026-12-23 对旧 B0/B1/B2/M1/M2/A1 路径做了一次定点修复：B2 默认使用 active population 的锦标赛父代选择（`parent_selection=uniform` 可复现旧随机行为）；结构变异后子代继承 SPSA 优化步数；新增旋转门从 0 角度开始；`move_gate` 真正执行局部重排；SPSA 事件额外记录差值/梯度标准误、梯度 SNR，并可用 `spsa_min_snr` 暂停低信噪比更新。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，完整门集/DAG/编译与外部仓库逐文件审计尚未完成，状态和证据见上述两份文档。修改后 `pytest -q` 为 67 passed。
+2026-12-23 对旧 B0/B1/B2/M1/M2/A1 路径做了一次定点修复：B2 默认使用 active population 的锦标赛父代选择（`parent_selection=uniform` 可复现旧随机行为）；结构变异后子代继承 SPSA 优化步数；新增旋转门从 0 角度开始；`move_gate` 真正执行局部重排；SPSA 事件额外记录差值/梯度标准误、梯度 SNR，并可用 `spsa_min_snr` 暂停低信噪比更新。
+
+随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **81 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。
 
