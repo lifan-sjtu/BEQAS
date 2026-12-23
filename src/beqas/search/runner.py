@@ -9,7 +9,14 @@ import numpy as np
 from beqas.backends import DeepQuantumBackend
 from beqas.budget import BudgetLedger
 from beqas.circuits import Candidate
-from beqas.evolution import fixed_ansatz, initialize_population, mutate, random_genome, select_diverse
+from beqas.evolution import (
+    fixed_ansatz,
+    initialize_population,
+    mutate,
+    random_genome,
+    select_diverse,
+    select_parent,
+)
 from beqas.quantum import (
     EnergyEstimate,
     Evaluator,
@@ -72,6 +79,8 @@ def run_search(
     spsa_shots = int(search["spsa_shots_per_group"])
     spsa_steps = int(search.get("spsa_steps", 1))
     max_iterations = int(search.get("max_iterations", 100))
+    parent_selection = str(search.get("parent_selection", "tournament")).lower()
+    parent_tournament_size = int(search.get("parent_tournament_size", 2))
     initial_allocation = {group.group_id: initial_shots for group in groups}
     initial_cost = sum(initial_allocation.values())
 
@@ -165,7 +174,14 @@ def run_search(
             )
             operation = "random_structure"
         else:
-            parent = population[int(rng.integers(len(population)))]
+            if parent_selection == "tournament":
+                parent = select_parent(
+                    [(item[0], item[1].energy) for item in records.values()],
+                    rng,
+                    parent_tournament_size,
+                )
+            else:
+                parent = population[int(rng.integers(len(population)))]
             candidate = mutate(
                 parent,
                 rng,
@@ -184,6 +200,7 @@ def run_search(
             shots_per_group=spsa_shots,
             a=float(search.get("spsa_a", 0.15)),
             c=float(search.get("spsa_c", 0.1)),
+            min_snr=float(search.get("spsa_min_snr", 0.0)),
         )
         # A zero-parameter circuit legitimately skips SPSA; it remains comparable as
         # a frozen candidate and its historical optimization cost is logged.
@@ -201,6 +218,14 @@ def run_search(
                 "iteration": iteration,
                 "candidate_id": candidate.candidate_id,
                 "parent_id": candidate.parent_id,
+                "parent_selection": (
+                    "random" if method in {"B0", "B1"} else parent_selection
+                ),
+                "parent_tournament_size": (
+                    None if method in {"B0", "B1"} or parent_selection != "tournament"
+                    else parent_tournament_size
+                ),
+                "parent_pool_size": len(records),
                 "operation": operation,
                 "energy": estimate.energy,
                 "lower": estimate.lower,

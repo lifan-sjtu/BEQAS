@@ -198,8 +198,18 @@ class Candidate:
     def with_theta(self, theta: Sequence[float], *, stage: str | None = None) -> "Candidate":
         return replace(self, genome=self.genome.with_theta(theta), stage=stage or self.stage, evaluation_id=None)
 
-    def child(self, genome: Genome, *, stage: str = "mutated", metadata: dict[str, object] | None = None) -> "Candidate":
-        return Candidate.create(genome, parent_id=self.candidate_id, stage=stage)._replace_metadata(metadata)
+    def child(
+        self,
+        genome: Genome,
+        *,
+        stage: str = "mutated",
+        metadata: dict[str, object] | None = None,
+        inherit_optimization_steps: bool = True,
+    ) -> "Candidate":
+        child = Candidate.create(genome, parent_id=self.candidate_id, stage=stage)._replace_metadata(metadata)
+        if inherit_optimization_steps:
+            child = replace(child, optimization_steps=self.optimization_steps)
+        return child
 
     def _replace_metadata(self, metadata: dict[str, object] | None) -> "Candidate":
         return replace(self, metadata=metadata or {})

@@ -36,6 +36,13 @@ def validate_config(config: dict[str, Any]) -> None:
     for key in ("initial_shots_per_group", "refinement_shots_per_group", "spsa_shots_per_group"):
         if int(search.get(key, 0)) <= 0:
             raise ValueError(f"{key} must be positive")
+    selection = str(search.get("parent_selection", "tournament")).lower()
+    if selection not in {"uniform", "tournament"}:
+        raise ValueError(f"unsupported parent_selection: {selection}")
+    if int(search.get("parent_tournament_size", 2)) <= 0:
+        raise ValueError("parent_tournament_size must be positive")
+    if float(search.get("spsa_min_snr", 0.0)) < 0:
+        raise ValueError("spsa_min_snr must be non-negative")
 
 
 def with_overrides(

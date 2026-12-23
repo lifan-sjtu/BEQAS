@@ -112,8 +112,8 @@ conda run -n deqas python -m experiments.summarize --root results
 ## 已实现范围
 
 - P0：变长线路编码、合法性/深度/CNOT 约束、DeepQuantum 有限 shots 后端、QWC 分组、组内协方差统计、统一幂等预算账本、缓存隔离与独立精确诊断。
-- P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、均匀预算演化（B2）、SPSA 与稳定 gate ID 参数继承。
-- P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）。
+- P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、锦标赛演化的均匀预算 B2、SPSA 与稳定 gate ID 参数继承，以及带不确定度记录的 SPSA。
+- P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）；旧 GA 支持局部重排、恒等门初始化与优化步继承。
 - 统一求解器：同一 `Objective` 接口支持 Hamiltonian、目标量子态和目标概率分布；M2 动态预算与 SPSA 参数优化直接集成在 `experiments.solve_task`，无需模型 Agent。
 - 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史。界面采用实验记录风格，支持悬浮提示、点击跳转、门/节点/事件/SPSA 详情、`?task=` 深链、记录过滤和复制；界面设计参考见 `skills/ui/`。
 - 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计。
@@ -124,5 +124,9 @@ M3 自适应变异、H2、噪声和真实硬件属于任务书中的可选扩展
 
 搜索包不会导入 `beqas.analysis.exact`。DeepQuantum 后端内部可以从状态向量构造有限 shots 随机样本，但只向上层返回计数，搜索器无法读取概率或精确期望值。最终确认在选择冻结后进行，禁用历史缓存，且确认结果不触发重新选择。
 
-详细说明见 [设计文档](docs/design.md)、[参考仓库审计](docs/reference-audit.md) 与[双规模实际预检结果](docs/preflight-results.md)。
+详细说明见 [设计文档](docs/design.md)、[V3 算法映射与实现状态](docs/algorithm_mapping.md)、[参考实现与源码审查](docs/reference_code_review.md)、[参考仓库审计](docs/reference-audit.md) 与[双规模实际预检结果](docs/preflight-results.md)。
+
+## 基础遗传算法修复
+
+2026-12-23 对旧 B0/B1/B2/M1/M2/A1 路径做了一次定点修复：B2 默认使用 active population 的锦标赛父代选择（`parent_selection=uniform` 可复现旧随机行为）；结构变异后子代继承 SPSA 优化步数；新增旋转门从 0 角度开始；`move_gate` 真正执行局部重排；SPSA 事件额外记录差值/梯度标准误、梯度 SNR，并可用 `spsa_min_snr` 暂停低信噪比更新。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，完整门集/DAG/编译与外部仓库逐文件审计尚未完成，状态和证据见上述两份文档。修改后 `pytest -q` 为 67 passed。
 

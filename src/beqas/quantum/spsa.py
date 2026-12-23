@@ -57,6 +57,12 @@ class SPSAStep:
     energy_minus: float
     gradient_norm: float
     shots: int
+    # The norm is a noisy estimate.  Keep the uncertainty of the finite-shot
+    # difference alongside it so callers do not read the norm as ground truth.
+    difference_se: float = 0.0
+    gradient_se: float = 0.0
+    gradient_snr: float = 0.0
+    accepted: bool = True
 
 
 def optimize_spsa(
@@ -70,6 +76,7 @@ def optimize_spsa(
     c: float = 0.1,
     alpha: float = 0.602,
     gamma: float = 0.101,
+    min_snr: float = 0.0,
 ) -> tuple[Candidate, list[SPSAStep]]:
     if candidate.genome.parameter_count == 0 or steps <= 0:
         return candidate, []
@@ -102,14 +109,27 @@ def optimize_spsa(
             use_cache=False,
         )
         difference = plus_estimate.energy - minus_estimate.energy
+        difference_se = math.hypot(
+            plus_estimate.standard_error, minus_estimate.standard_error
+        )
+        gradient_se = difference_se / (2.0 * c_k)
+        if difference_se > 0:
+            gradient_snr = abs(difference) / difference_se
+        else:
+            gradient_snr = math.inf if difference != 0 else 0.0
+        accepted = gradient_snr >= min_snr
         if evaluator.event_sink:
             evaluator.event_sink(dict(type="spsa_signal", candidate_id=candidate.candidate_id,
                                       step=global_step, difference=difference, c=c_k,
-                                      se=math.hypot(plus_estimate.standard_error, minus_estimate.standard_error),
+                                      se=difference_se, gradient_se=gradient_se,
+                                      gradient_snr=gradient_snr, accepted=accepted,
                                       spent=evaluator.ledger.spent))
-        theta, gradient = spsa_update(
-            theta, difference, delta, a_k=a_k, c_k=c_k, maximize=False
-        )
+        if accepted:
+            theta, gradient = spsa_update(
+                theta, difference, delta, a_k=a_k, c_k=c_k, maximize=False
+            )
+        else:
+            gradient = difference / (2.0 * c_k) * delta
         records.append(
             SPSAStep(
                 step=global_step,
@@ -119,8 +139,17 @@ def optimize_spsa(
                 energy_minus=minus_estimate.energy,
                 gradient_norm=float(np.linalg.norm(gradient)),
                 shots=full_step_cost,
+                difference_se=difference_se,
+                gradient_se=gradient_se,
+                gradient_snr=gradient_snr,
+                accepted=accepted,
             )
         )
+        if not accepted:
+            # A noisy simultaneous-perturbation difference is not a usable
+            # gradient.  Stopping prevents the update direction from becoming
+            # a random walk; a caller can resume with more shots later.
+            break
     optimized = candidate.with_theta(theta, stage="optimized")
     optimized = replace(optimized, optimization_steps=candidate.optimization_steps + len(records))
     return optimized, records

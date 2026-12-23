@@ -6,7 +6,6 @@ from typing import Sequence
 import numpy as np
 
 from beqas.circuits import Candidate, GateSpec, Genome, ValidationError
-from beqas.circuits.genome import new_id
 
 
 MUTATION_OPERATORS = (
@@ -96,12 +95,20 @@ def _random_cnot(n_qubits: int, rng: np.random.Generator) -> GateSpec:
     return GateSpec.cnot(left, left + 1) if rng.random() < 0.5 else GateSpec.cnot(left + 1, left)
 
 
-def _apply_mutation(genome: Genome, operation: str, rng: np.random.Generator) -> Genome:
+def _random_rotation_type(rng: np.random.Generator, space=None) -> str:
+    if space and not space.get("rz", True):
+        return "ry"
+    return "ry" if rng.random() < 0.5 else "rz"
+
+
+def _apply_mutation(genome: Genome, operation: str, rng: np.random.Generator, *, space=None) -> Genome:
     gates = list(genome.gates)
     if operation == "insert_rotation":
         position = int(rng.integers(0, len(gates) + 1))
-        gate_type = "ry" if rng.random() < 0.5 else "rz"
-        gate = GateSpec.rotation(gate_type, int(rng.integers(genome.n_qubits)), float(rng.normal(0, 0.1)))
+        gate_type = _random_rotation_type(rng, space)
+        # New rotations start at the identity so a structural edit is a
+        # true "grow from identity" step rather than a random restart.
+        gate = GateSpec.rotation(gate_type, int(rng.integers(genome.n_qubits)), 0.0)
         gates.insert(position, gate)
     elif operation == "delete_gate":
         if not gates:
@@ -114,9 +121,9 @@ def _apply_mutation(genome: Genome, operation: str, rng: np.random.Generator) ->
         if genome.n_qubits > 1 and rng.random() < 0.3:
             gates[index] = _random_cnot(genome.n_qubits, rng)
         else:
-            gate_type = "ry" if rng.random() < 0.5 else "rz"
+            gate_type = _random_rotation_type(rng, space)
             gates[index] = GateSpec.rotation(
-                gate_type, int(rng.integers(genome.n_qubits)), float(rng.normal(0, 0.1))
+                gate_type, int(rng.integers(genome.n_qubits)), 0.0
             )
     elif operation == "insert_cnot":
         if genome.n_qubits < 2:
@@ -128,17 +135,14 @@ def _apply_mutation(genome: Genome, operation: str, rng: np.random.Generator) ->
             raise ValueError("no CNOT to delete")
         gates.pop(int(rng.choice(indices)))
     elif operation == "move_gate":
-        if not gates:
-            raise ValueError("no gate to move")
-        index = int(rng.integers(len(gates)))
-        old = gates[index]
-        if old.type == "cnot":
-            gates[index] = _random_cnot(genome.n_qubits, rng)
-        else:
-            # Changing the acted-on wire requires a new stable ID and reinitialization.
-            gates[index] = GateSpec(
-                new_id("g"), old.type, (int(rng.integers(genome.n_qubits)),), float(rng.normal(0, 0.1))
-            )
+        if len(gates) < 2:
+            raise ValueError("need at least two gates to reorder")
+        source = int(rng.integers(len(gates)))
+        destination = int(rng.integers(len(gates) - 1))
+        if destination >= source:
+            destination += 1
+        gate = gates.pop(source)
+        gates.insert(destination, gate)
     else:
         raise ValueError(f"unknown mutation operation: {operation}")
     return Genome(genome.n_qubits, tuple(gates))
@@ -160,7 +164,7 @@ def mutate(
     for _ in range(64):
         operation = str(rng.choice(MUTATION_OPERATORS, p=probabilities_array))
         try:
-            genome = _apply_mutation(parent.genome, operation, rng)
+            genome = _apply_mutation(parent.genome, operation, rng, space=space)
             genome = restrict(genome, space, rng, {g.gate_id for g in parent.genome.gates})
             if genome == parent.genome:
                 continue
@@ -176,8 +180,30 @@ def mutate(
         return parent.child(
             genome,
             metadata={"mutation": operation, "parameter_inheritance": inherit_parameters},
+            inherit_optimization_steps=inherit_parameters,
         )
     raise RuntimeError("could not produce a legal mutation after 64 attempts")
+
+
+def select_parent(
+    scored: Sequence[tuple[Candidate, float]],
+    rng: np.random.Generator,
+    tournament_size: int = 2,
+) -> Candidate:
+    """Choose a parent by fitness tournament over the active population.
+
+    ``tournament_size=1`` is uniform random selection and is kept for the
+    legacy ablation; larger tournaments bias selection toward lower sampled
+    energy while retaining exploration.
+    """
+    if not scored:
+        raise ValueError("cannot select a parent from an empty population")
+    size = max(1, min(int(tournament_size), len(scored)))
+    indices = rng.choice(len(scored), size=size, replace=False)
+    return min(
+        (scored[int(index)] for index in indices),
+        key=lambda item: (item[1], item[0].genome.depth, item[0].candidate_id),
+    )[0]
 
 
 def select_diverse(
@@ -210,11 +236,11 @@ def restrict(genome, space, rng, inherited):
     for gate in genome.gates:
         if gate.gate_id not in inherited:
             if gate.type == "cnot":
-                if not space["edges"]:
+                if not space.get("edges"):
                     continue
                 edges = space["edges"]
                 gate = replace(gate, qubits=tuple(edges[int(rng.integers(len(edges)))]))
-            elif not space["rz"]:
+            elif not space.get("rz", True):
                 gate = replace(gate, type="ry")
         gates.append(gate)
     return Genome(genome.n_qubits, tuple(gates))
