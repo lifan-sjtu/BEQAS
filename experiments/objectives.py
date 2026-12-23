@@ -88,13 +88,14 @@ class SampledObjective:
         n = self.n
         self.initial = state(c["initial"],n)
         allowed = sorted(set(c["gates"]))
+        self.native_gates = set(allowed)
         links = sorted(set(tuple(e) for e in c["edges"]))
         require(set(allowed)<=SINGLE|TWO and all(type(i)==type(j)==int and 0<=i<n and 0<=j<n and i!=j
                 for i,j in links),"请核对门集及有向连边")
         names = [g for g in allowed if g in SINGLE or (links and c["limit"])]
         require(names,"没有可用门")
         def legal(g):
-            d,k = resources(g,n)
+            d,k = resources(g,n,set(allowed))
             return d<=c["depth"] and k<=c["limit"]
         starts = [()]
         for name in ("h","ry","rx"):

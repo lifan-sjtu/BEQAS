@@ -122,7 +122,7 @@
 ## 验证与可复现结果
 
 - GA 修复前基线：`pytest -q` 为 **60 passed**；GA 修复后曾为 **67 passed**。
-- 当前全量：`pytest -q` 为 **85 passed in 83.03s**（2026-12-23，已包含新噪声/编译/shot-adaptive/DQAS/基线套件测试）。
+- 当前全量：`pytest -q` 为 **101 passed in 31.96s**（2026-12-23；阶段一新增测试后）。
 - `python -m compileall -q src experiments tests`：通过。
 - 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停；噪声模型/解析，DAG/化简/RZZ/SWAP/路由等价性，shot-adaptive 计费与分布目标拒绝，DQAS REINFORCE/合法操作池/final reserve；同预算基线的固定 HEA 合法性、可复现性、账户/指标范围与汇总。
 - 同预算 4 比特 smoke（`configs/ising4.yaml`，seed 0，结果在 gitignored `results/ga-audit/`）：
@@ -138,12 +138,19 @@
 - 首轮 6 比特 Heisenberg 30,000-shot、3 种子预检：M2 平均归一化误差 0.39576、深度 2.0、双门 0.33；fixed_hea 0.48346/11.0/10.0，random 0.61999，evolution 0.45482，dqas 0.75116。原始表见 `docs/baseline_pilot_heisenberg6/`。
 - 这 3 个种子只是接口与预算链路预检，不能宣称性能优势；M2 实际花 29,976 shots（分组下限留下余量），其他方法为 30,000，所有结果均由记录实际 `spent`。
 
+## 阶段一自演化搜索
+
+- 实现：`src/beqas/search/phase1.py`（M0–M4 统一循环）、`src/beqas/circuits/operator_pool.py`、`src/beqas/circuits/structure.py`、`src/beqas/learning/encoders.py`、`src/beqas/learning/structure_policy.py`、`src/beqas/learning/reward.py`、`src/beqas/optimization/adaptive.py`；CLI 为 `experiments/phase1.py`。
+- M0 固定 Ansatz + SPSA；M1 仅 `AdaptiveSPSA`；M2 随机合法结构动作；M3 使用 Hamiltonian 局部/边 Pauli 轴启发式；M4 使用 masked REINFORCE 策略。`train` 是独立动作；父子比较前做等额局部训练；final 10% 由 `Meter` 独立预留。
+- 任务编码含局部 X/Y/Z、边上 XX/YY/ZZ、混合/高阶 Pauli 项和硬件边密度；动作编码含相同轴信息。结构动作支持增删/替换/重连/移动/重组，`keep_identity=True` 为训练前的零角 RXX/RYY/RZZ 预留资源，防止训练后越界。
+- 8 比特 Heisenberg E1/E2 配置在 `configs/heisenberg8-*`；当前只完成 100,000-shot、种子 42 的 pilot，不构成 5 种子/1,000,000-shot 性能结论。详见 [阶段一报告](phase1_report.md) 与 [A–D 参考映射](reference_mapping.md)。
+
 ## 尚未完成的指导书内容
 
-- P1：多保真训练预算的统一 early-stop；参数平移/SPSA 的自动切换框架（当前由算法选择手动指定）。
-- P2：把 `compiler.py` 接入 Genome/Builder 主搜索；完整 RZZ/X 门演化与成本；`move` 进入 research/pooled 路径。
+- P1：阶段一已实现累计 `AdaptiveSPSA`、SNR 重试/跳过和 patience；仍缺多保真训练预算的统一 early-stop，以及参数平移/SPSA 的自动切换框架（当前由算法选择手动指定）。
+- P2：阶段一已实现高能门池、结构动作和资源预留；仍缺把 `compiler.py` 接入 Genome/Builder 主搜索、完整 RZZ/X 门演化与 `move` 进入 research/pooled 路径。
 - P3：正常/停滞/噪声/贫瘠平台的大样本深度/宽度扫描、统计置信区间与自动缓解策略。
-- P4：DQAS 与 `joint.py`/`pooled.py` 的统一方法/日志 schema；完整 checkpoint 与 `policy_history.csv`。
+- P4：阶段一已实现 `StructurePolicy`/masked REINFORCE/策略保存；仍缺 DQAS 与 `joint.py`/`pooled.py` 的统一方法/日志 schema 和完整 checkpoint 调度。
 - P5：旧 GA 的多保真/早停；Optuna successive-halving 独立 pruner 的接入。
 - P6：工作台露出噪声配置、真实硬件标定与多种子含噪/无噪同预算对照；Aer 仅作为交叉参考。
 - 外部参考：低星研究仓库 clone 失败或未验证，不能作为实现依据；高星仓库证据见 `docs/reference_code_review.md`。

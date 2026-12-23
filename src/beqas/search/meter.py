@@ -3,6 +3,7 @@ from time import perf_counter
 import math
 import numpy as np
 from beqas.budget import BudgetLedger
+from beqas.circuits.operator_pool import count_resources, gate_wires
 from beqas.quantum import allocate_shots
 
 
@@ -17,6 +18,7 @@ class Meter:
             np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3)
         ]
         self.log = []
+        self.last_counts = {}
         self.closed = False
         self.prior = {}
         if min(batch, budget // 10) < 2 * len(obj.groups):
@@ -61,10 +63,24 @@ class Meter:
                         shots=shots,
                         remaining=ledger.remaining,
                         seconds=perf_counter() - start,
-                        two_shots=shots * sum(g[0] in ("cx", "cz", "swap") for g in circuit),
+                        two_shots=shots * count_resources(
+                            circuit,
+                            getattr(self.obj, "n", 1)
+                            if getattr(self.obj, "n", 1)
+                            else (
+                                max(
+                                    (q for g in circuit for q in gate_wires(g)),
+                                    default=-1,
+                                )
+                                + 1
+                            ),
+                            native=getattr(self.obj, "native_gates", None),
+                            keep_identity=True,
+                        )[1],
                     )
                 )
         score, stats = self.obj.summarize(counts)
+        self.last_counts = counts
         self.prior[circuit] = stats
         if self.kind == "state":
             se = math.sqrt(max(0.0, score * (1 - score)) / total)

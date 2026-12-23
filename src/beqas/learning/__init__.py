@@ -60,5 +60,12 @@ class Bandit:
 
 
 from .dqas import DQASPolicy, default_op_pool, run_dqas
+from .structure_policy import StructurePolicy
 
-__all__ = ["Bandit", "DQASPolicy", "default_op_pool", "run_dqas"]
+__all__ = [
+    "Bandit",
+    "DQASPolicy",
+    "default_op_pool",
+    "run_dqas",
+    "StructurePolicy",
+]

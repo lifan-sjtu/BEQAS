@@ -18,6 +18,7 @@ class Trial:
     gradients: list = field(default_factory=list)
     training: int = 0
     shot_adaptive: dict = field(default_factory=dict)
+    spsa_state: dict = field(default_factory=dict)
 
     @classmethod
     def create(cls, gates, uid=0):
@@ -38,18 +39,40 @@ class Trial:
             out.shot_adaptive = deepcopy(
                 {k: v for k, v in self.shot_adaptive.items() if k in ids}
             )
+            out.spsa_state = deepcopy(
+                {k: v for k, v in self.spsa_state.items() if k in ids}
+            )
             if any(i in ids for i in self.params):
                 out.steps = self.steps
         return out
 
+    @staticmethod
+    def _param_index(gate):
+        """Return the angle position for supported single/two-qubit rotations."""
+        if gate[0] in ("rxx", "ryy", "rzz"):
+            return 3
+        if gate[0] in ("rx", "ry", "rz"):
+            return 2
+        return None
+
     @property
     def params(self):
-        return {i: g[2] for i, g in zip(self.ids, self.circuit) if g[0].startswith("r")}
+        out = {}
+        for i, g in zip(self.ids, self.circuit):
+            index = self._param_index(g)
+            if index is not None and index < len(g):
+                out[i] = float(g[index])
+        return out
 
     def bind(self, values):
-        return tuple(
-            (*g[:2], values[i]) if i in values else g for i, g in zip(self.ids, self.circuit)
-        )
+        out = []
+        for i, g in zip(self.ids, self.circuit):
+            index = self._param_index(g)
+            if index is not None and i in values and index < len(g):
+                out.append((*g[:index], float(values[i]), *g[index + 1 :]))
+            else:
+                out.append(g)
+        return tuple(out)
 
 
 class ParameterOptimizer:
@@ -248,4 +271,7 @@ class ShotAdaptiveOptimizer:
         return True
 
 
-__all__ = ["Trial", "ParameterOptimizer", "ShotAdaptiveOptimizer"]
+__all__ = ["Trial", "ParameterOptimizer", "ShotAdaptiveOptimizer", "AdaptiveSPSA"]
+
+
+from .adaptive import AdaptiveSPSA

@@ -55,8 +55,8 @@
 ## 5. 验证记录
 
 - 本轮修改前：`pytest -q` = **67 passed**。
-- 本轮新增测试：`tests/test_noise.py`、`tests/test_compiler.py`、`tests/test_shot_adaptive.py`、`tests/test_dqas.py`、`tests/test_baselines.py`。
-- 当前全量：`pytest -q` = **85 passed in 83.03s**（2026-12-23）。
+- 本轮新增测试：`tests/test_noise.py`、`tests/test_compiler.py`、`tests/test_shot_adaptive.py`、`tests/test_dqas.py`、`tests/test_baselines.py`、`tests/test_operator_pool.py`、`tests/test_phase1.py`。
+- 当前全量：`pytest -q` = **101 passed in 31.96s**（2026-12-23；阶段一新增测试后）。
 - `python -m compileall -q src experiments tests`：通过。
 - 噪声：手动验证 `amp_damp=1`、`depolarizing=0.2`、`readout=1`；测试覆盖 ideal/noisy 区分、`NoiseModel` 解析和统计结果。
 - 编译：测试覆盖 DAG 层级、零角/同轴/自逆化简、RZZ/SWAP 展开、非相邻 CNOT 路由、映射恢复、有向边拒绝，以及用 DeepQuantum 状态比较的等价性。
@@ -71,4 +71,5 @@
 2. 把 DQAS 与 `joint.py`/`pooled.py` 的调度和候选池对齐，并扩展现有 3 种子预检为 10 种子、多任务/多预算的正式对照；在此之前不声称优于 bandit/SPSA 基线。固定 HEA、随机结构、局部演化、M2 与 DQAS 的统一 runner 已加入 `experiments.baselines`，其首轮结果只作为预检。
 3. 将 Optuna 的 successive-halving rung 晋升语义与现有 cohort race 做独立实现/对照；TorchQuantum 的 shared supernet 暂未移植，需先确定参数共享约束。
 4. 工作台默认仍是旧求解器/理想后端；如要让噪声可配置，需要在任务资源/CLI 中显式暴露并保持最终确认独立计费。
-5. P3 的 barren plateau 大样本扫描、H2/LiH、10 比特压力测试和真实硬件仍未完成。
+5. 按 `指导书.md` 的阶段一重构另见 [阶段一报告](phase1_report.md) 与 [阶段一参考映射](reference_mapping.md)：新增 operator pool、功能保持结构演化、任务编码、masked REINFORCE 策略、持久 SPSA 状态和同预算 M0–M4 学习搜索；旧的 DQAS、编译器、噪声和 shot-adaptive 模块仍保留，未删除。
+6. P3 的 barren plateau 大样本扫描、H2/LiH、10 比特压力测试和真实硬件仍未完成。

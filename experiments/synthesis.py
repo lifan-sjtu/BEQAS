@@ -7,6 +7,11 @@ from pathlib import Path
 
 import numpy as np
 from beqas.budget import BudgetLedger
+from beqas.circuits.operator_pool import (
+    count_resources,
+    gate_angle,
+    gate_wires,
+)
 
 SINGLE = {"h", "x", "y", "z", "s", "t", "rx", "ry", "rz"}
 TWO = {"cx", "cz", "swap"}
@@ -38,25 +43,27 @@ def simulate(n, initial, gates):
     import torch
     with torch.no_grad():
         circuit = dq.QubitCircuit(n, init_state=torch.tensor(initial, dtype=torch.cfloat))
-        for name, a, b in gates:
+        for gate in gates:
+            name = gate[0]
+            wires = gate_wires(gate)
+            angle = gate_angle(gate)
             if name == "swap":
-                circuit.swap([a,b])
-            elif name in TWO or name.startswith("r"):
-                getattr(circuit, name)(a, b)
+                circuit.swap(list(wires))
+            elif name in TWO:
+                getattr(circuit, name)(wires[0], wires[1])
+            elif name in ("rxx", "ryy", "rzz"):
+                getattr(circuit, name)(list(wires), angle)
+            elif angle is not None:
+                getattr(circuit, name)(wires[0], angle)
             else:
-                getattr(circuit, name)(a)
+                getattr(circuit, name)(wires[0])
         v = circuit().reshape(-1).numpy().astype(complex)
         return v / np.linalg.norm(v)
 
 
-def resources(gates, n):
-    layers = [0]*n
-    for name,a,b in gates:
-        wires = (a,b) if name in TWO else (a,)
-        depth = 1 + max(layers[q] for q in wires)
-        for q in wires:
-            layers[q] = depth
-    return max(layers), sum(g[0] in TWO for g in gates)
+def resources(gates, n, native=None):
+    """Depth and two-qubit count after lowering modules not native to ``native``."""
+    return count_resources(gates, n, native=native)
 
 
 def solve(cfg):
@@ -156,10 +163,16 @@ def solve(cfg):
     fidelity = min(1., float(abs(np.vdot(target,output))**2))
     lines = ["OPENQASM 2.0;", 'include "qelib1.inc";', f"qreg q[{n}];",
              "// Input state supplied separately, q[0] is leftmost in studio vectors."]
-    for name,a,b in best:
-        op = f"{name}({b})" if name.startswith("r") else name
-        lines.append(f"{op} q[{a}]" + (f",q[{b}]" if name in TWO else "") + ";")
-    d,k = resources(best,n)
+    for gate in best:
+        name = gate[0]
+        wires = gate_wires(gate)
+        angle = gate_angle(gate)
+        op = f"{name}({float(angle):.17g})" if angle is not None else name
+        if len(wires) == 2:
+            lines.append(f"{op} q[{wires[0]}],q[{wires[1]}];")
+        else:
+            lines.append(f"{op} q[{wires[0]}];")
+    d,k = resources(best,n,names)
     return dict(config=cfg, gates=best, trace=trace, fidelity=fidelity, confirmed=confirmed,
                 depth=d, two=k, spent=ledger.spent, final=shots, candidates=len(pool),
                 seconds=time.perf_counter()-start, qasm="\n".join(lines),
