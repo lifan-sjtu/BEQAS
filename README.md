@@ -147,7 +147,7 @@ python -m experiments.baselines configs/heisenberg6.task.json `
 
 2026-12-23 对旧 B0/B1/B2/M1/M2/A1 路径做了一次定点修复：B2 默认使用 active population 的锦标赛父代选择（`parent_selection=uniform` 可复现旧随机行为）；结构变异后子代继承 SPSA 优化步数；新增旋转门从 0 角度开始；`move_gate` 真正执行局部重排；SPSA 事件额外记录差值/梯度标准误、梯度 SNR，并可用 `spsa_min_snr` 暂停低信噪比更新。
 
-随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **101 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。阶段一按指导书新增的自演化求解器见下文“阶段一自演化搜索”。
+随后按高星参考仓库补充了独立机制：`beqas.quantum.noise.NoiseModel` 与 DeepQuantum density-matrix 后端、`beqas.optimization.ShotAdaptiveOptimizer`、`beqas.learning.dqas`、`beqas.circuits.compiler`。旧 GA 路径仍只支持 `Ry/Rz/CNOT`，编译器尚未接入主搜索；完整门集演化/DAG 接入、Optuna pruner、TorchQuantum shared supernet 与多种子性能对照尚未完成。当前 `pytest -q` 为 **103 passed**，源码证据和未完成项见 [参考实现与源码审查](docs/reference_code_review.md)。阶段一按指导书新增的自演化求解器见下文“阶段一自演化搜索”。
 
 ## 阶段一自演化搜索
 
@@ -165,10 +165,10 @@ python -m experiments.baselines configs/heisenberg6.task.json `
 
 ```powershell
 python -m experiments.phase1 configs/heisenberg8-e1.task.json `
-  configs/heisenberg8.resources.json results/phase1-heisenberg8-e1 `
-  --methods M0,M1,M2,M3,M4 --seeds 42 --budget 100000 --batch 128 `
-  --max-iterations 200 --min-snr 0.5
+  configs/heisenberg8.resources.json results/phase1-formal/e1-1000k `
+  --methods M0,M1,M2,M3,M4 --seeds 42,43,44,45,46 --budget 1000000 `
+  --batch 128 --max-iterations 2000 --min-snr 0.5 --patience 0
 ```
 
-每个运行输出 `best_circuit.qasm`、`parameters.json`、`energy_history.csv`、`gradient_history.csv`、`architecture_history.jsonl`、`policy_history.csv`、`budget_usage.json`、`validation_report.json`、`task.json`、`resources.json`、`result.json`，根目录输出 `baseline_comparison.csv/json`。8 比特 2×4 网格 Hamiltonian 的配置、精确谱和当前 pilot 限制见 [阶段一报告](docs/phase1_report.md) 与 [A–D 参考映射](docs/reference_mapping.md)。阶段一当前只完成了 100,000-shot、种子 42 的链路 pilot；1,000,000-shot、种子 42–46 的正式矩阵和各方法统计显著性是后续工作。
+每个运行输出 `best_circuit.qasm`、`parameters.json`、`energy_history.csv`、`gradient_history.csv`、`architecture_history.jsonl`、`policy_history.csv`、`budget_usage.json`、`validation_report.json`、`task.json`、`resources.json`、`result.json`，根目录输出 `baseline_comparison.csv/json`。8 比特 2×4 网格 Hamiltonian 的配置、精确谱、5 种子 × 1,000,000-shot 正式矩阵与限制见 [阶段一报告](docs/phase1_report.md) 与 [A–D 参考映射](docs/reference_mapping.md)。正式矩阵显示功能验收通过，但 M2–M4 未优于 M0 固定浅层 Ansatz，M1 因低 SNR 跳过/重试显著更差；不得宣称学习策略已有收益。逐种子原始表与汇总在 `docs/phase1_formal_heisenberg8/`。
 

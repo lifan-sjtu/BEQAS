@@ -122,7 +122,7 @@
 ## 验证与可复现结果
 
 - GA 修复前基线：`pytest -q` 为 **60 passed**；GA 修复后曾为 **67 passed**。
-- 当前全量：`pytest -q` 为 **101 passed in 31.96s**（2026-12-23；阶段一新增测试后）。
+- 当前全量：`pytest -q` 为 **103 passed in 40.00s**（2026-12-23；阶段一新增测试后）。
 - `python -m compileall -q src experiments tests`：通过。
 - 新测试覆盖：真实重排、恒等门初始化、优化步数继承、锦标赛父代、SPSA 不确定度记录、低 SNR 暂停；噪声模型/解析，DAG/化简/RZZ/SWAP/路由等价性，shot-adaptive 计费与分布目标拒绝，DQAS REINFORCE/合法操作池/final reserve；同预算基线的固定 HEA 合法性、可复现性、账户/指标范围与汇总。
 - 同预算 4 比特 smoke（`configs/ising4.yaml`，seed 0，结果在 gitignored `results/ga-audit/`）：
@@ -143,7 +143,7 @@
 - 实现：`src/beqas/search/phase1.py`（M0–M4 统一循环）、`src/beqas/circuits/operator_pool.py`、`src/beqas/circuits/structure.py`、`src/beqas/learning/encoders.py`、`src/beqas/learning/structure_policy.py`、`src/beqas/learning/reward.py`、`src/beqas/optimization/adaptive.py`；CLI 为 `experiments/phase1.py`。
 - M0 固定 Ansatz + SPSA；M1 仅 `AdaptiveSPSA`；M2 随机合法结构动作；M3 使用 Hamiltonian 局部/边 Pauli 轴启发式；M4 使用 masked REINFORCE 策略。`train` 是独立动作；父子比较前做等额局部训练；final 10% 由 `Meter` 独立预留。
 - 任务编码含局部 X/Y/Z、边上 XX/YY/ZZ、混合/高阶 Pauli 项和硬件边密度；动作编码含相同轴信息。结构动作支持增删/替换/重连/移动/重组，`keep_identity=True` 为训练前的零角 RXX/RYY/RZZ 预留资源，防止训练后越界。
-- 8 比特 Heisenberg E1/E2 配置在 `configs/heisenberg8-*`；当前只完成 100,000-shot、种子 42 的 pilot，不构成 5 种子/1,000,000-shot 性能结论。详见 [阶段一报告](phase1_report.md) 与 [A–D 参考映射](reference_mapping.md)。
+- 8 比特 Heisenberg E1/E2 配置在 `configs/heisenberg8-*`；已完成 5 种子 × 1,000,000-shot 正式矩阵。结果不支持 M2–M4 的收益：E1 归一化误差均值 M0 0.2014、M1 0.3855、M2 0.3025、M3 0.2203、M4 0.2823；E2 为 0.1954/0.2878/0.2396/0.2130/0.1962。M1 显著更差，M2–M4 相对 M0 的配对 95% 区间包含 0；详见 [阶段一报告](phase1_report.md)、[A–D 参考映射](reference_mapping.md) 和 `docs/phase1_formal_heisenberg8/`。
 
 ## 尚未完成的指导书内容
 

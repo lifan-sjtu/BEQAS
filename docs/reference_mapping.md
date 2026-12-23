@@ -33,4 +33,5 @@
 - 高星仓库只作为算法原理和接口语义的参考；本仓库没有复制其源码，也没有新增 Qiskit/PennyLane/TensorCircuit/TorchQuantum 运行时依赖。
 - DeepQuantum 是唯一主后端；对噪声、通道参数和密度矩阵的实际能力以 `docs/reference_code_review.md` 中记录的 4.5.0 验证为准。
 - 尚未移植：Optuna successive-halving pruner 的独立调度、TorchQuantum shared supernet/参数共享、BQSKit QSearch 的全局搜索、Qiskit SABRE 的完整启发式路由、PennyLane QNG/AdaptiveOptimizer 的独立实现。
-- 尚未完成的阶段一实验：8 比特 E1/E2 的 1,000,000-shot、种子 42–46 正式矩阵；ADAPT-VQE/supernet 对照；真实硬件与工作台噪声 UI。
+- 已完成：8 比特 E1/E2 的 1,000,000-shot、种子 42–46、M0–M4 正式矩阵（功能验收通过，研究上未显示 M2–M4 优于 M0，M1 显著更差）；结果见 [阶段一报告](phase1_report.md) 与 `docs/phase1_formal_heisenberg8/`。
+- 尚未完成的阶段一实验：带纠缠固定 HEA、ADAPT-VQE、随机/演化、DQAS、supernet 的同预算对照；真实硬件与工作台噪声 UI。

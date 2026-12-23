@@ -269,6 +269,29 @@ def test_phase1_methods_budget_diagnostics_and_policy():
             assert result["policy_snapshot"]["updates"] >= 1
 
 
+@pytest.mark.parametrize(("n", "pauli"), [(3, "ZZI"), (4, "ZZII")])
+def test_phase1_handles_three_and_four_qubit_instances(n, pauli):
+    obj = SampledObjective(task_from_terms([(-1.0, pauli)], n))
+    cfg = feature_cfg(n)
+    cfg["budget"] = 1600
+    result = run_phase1(
+        obj,
+        cfg,
+        method="M2",
+        batch=24,
+        initial_steps=0,
+        local_steps=1,
+        max_actions=8,
+        max_iterations=8,
+        min_snr=0.0,
+    )
+    assert result["spent"] <= 1600
+    assert result["final"] == 160
+    assert result["depth"] <= cfg["depth"] and result["two"] <= cfg["limit"]
+    assert result["diagnostics"]["ideal"] is not None
+    assert np.isfinite(result["value"])
+
+
 def test_encoders_handle_local_high_order_and_edge_free_tasks():
     cfg = feature_cfg(edges=[])
     obj = SampledObjective(task_from_terms([(1.0, "XXXI"), (0.5, "IIIZ")]))
