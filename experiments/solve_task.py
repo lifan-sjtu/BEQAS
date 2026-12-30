@@ -29,7 +29,7 @@ def execute(task, resources, folder):
                   events=events,costs=costs,trace=trace,mean=final.score,confirmed=final.score*obj.sign,
                   groups=[g.basis if obj.kind!="state" else "projection" for g in obj.groups],
                   group_counts=final.counts,counts=final.counts["g0"],qasm="\n".join(lines),
-                  seconds=time.perf_counter()-start,engine="M2-SPSA",**obj.diagnostics(final))
+                  seconds=time.perf_counter()-start,engine="V4-QA-SPSA" if config.get("method") == "V4" else "M2-SPSA",**obj.diagnostics(final))
     folder.mkdir(parents=True,exist_ok=False)
     ledger.write_csv(folder/"budget.csv")
     (folder/"design.qasm").write_text(result["qasm"],encoding="utf8")

@@ -7,6 +7,7 @@ import numpy as np
 from beqas.budget import BudgetLedger
 from beqas.quantum import allocate_shots, spsa_learning_rates, spsa_update
 
+from .annealing import choose_parent
 from .objective import Objective
 
 
@@ -29,6 +30,7 @@ def search(objective: Objective, cfg, starts, mutate):
     ledger = BudgetLedger(cfg["budget"], cfg["budget"]//10)
     batch = 32*len(groups)
     steps = cfg.get("steps",1)
+    use_qa = cfg.get("method", "M2") == "V4"
     serial = 0
     trace, events, pool = [], [], []
 
@@ -120,9 +122,16 @@ def search(objective: Objective, cfg, starts, mutate):
             break
         keep(measure(g,"initial"))
     while ledger.remaining_search>=full:
-        parent = pool[int(rng.integers(min(4,len(pool))))]
+        if use_qa:
+            rank, probability = choose_parent(pool, rng)
+            parent = pool[rank]
+        else:
+            parent = pool[int(rng.integers(min(4,len(pool))))]
         child = measure(optimize(mutate(parent.circuit,rng)),"screen")
         child_event = events[-1]
+        if use_qa:
+            child_event.update(qa_rank=rank + 1, qa_probability=probability,
+                               qa_pool_size=len(pool), parent_stream=parent.index)
         leader = pool[0]
         for _ in range(2):
             if abs(child.score-leader.score)>child.radius+leader.radius or ledger.remaining_search<batch:

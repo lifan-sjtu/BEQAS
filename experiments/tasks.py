@@ -77,7 +77,8 @@ def compile_task(task):
 
 
 def configuration(task, resources):
-    require(set(resources)-{"steps"}=={"seed","budget","limit","depth","edges","gates","initial"},
+    require(resources.get("method", "M2") in ("M2", "V4"), "未知搜索方法")
+    require(set(resources)-{"steps","method"}=={"seed","budget","limit","depth","edges","gates","initial"},
             "资源配置字段不完整或含额外字段")
     require(all(type(resources[k]) is int for k in ("seed","budget","limit","depth")),"资源数值必须为整数")
     require(isinstance(resources["gates"],list) and isinstance(resources["edges"],list),"门集和连接必须为列表")

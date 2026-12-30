@@ -249,6 +249,7 @@ function fields(t) {
 }
 
 function load(t, c = null) {
+  $("searchMethod").value = c?.method ?? "M2";
   const previous = task;
   task = t;
   const n = t.n_qubits;
@@ -1161,6 +1162,7 @@ $("form").addEventListener("submit", async (event) => {
     return;
   }
   const resources = {
+    method: $("searchMethod").value,
     initial: $("initial").value.trim(),
     gates: [...$("gates").querySelectorAll("button[aria-pressed='true']")].map((button) => button.value),
     edges: currentEdges(),
