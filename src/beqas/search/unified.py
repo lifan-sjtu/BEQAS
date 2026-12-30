@@ -25,6 +25,9 @@ class Stream:
 
 
 def search(objective: Objective, cfg, starts, mutate):
+    if cfg.get("method") == "V5":
+        from .pareto import run
+        return run(objective, cfg, starts, mutate)
     rng = np.random.default_rng(cfg["seed"])
     groups = objective.groups
     ledger = BudgetLedger(cfg["budget"], cfg["budget"]//10)

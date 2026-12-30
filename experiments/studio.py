@@ -117,6 +117,20 @@ def design(values):
 
 
 class Handler(BaseHTTPRequestHandler):
+    wbufsize = 131072
+
+    def finish(self):
+        # Give local clients time to consume the length-delimited response
+        # before closing, including when rejecting a POST with an unread body.
+        try:
+            self.wfile.flush()
+            self.connection.settimeout(3)
+            self.rfile.read(65537)
+        except OSError:
+            pass
+        finally:
+            super().finish()
+
     def authority(self):
         host, port = self.server.server_address[:2]
         return f"{host}:{port}" if port != 80 else host
@@ -209,7 +223,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply("模型校验通过")
                     cfg = configuration(body["task"], body["resources"])
                     obj.space(cfg)
-                    if cfg["budget"] - cfg["budget"] // 10 < 32 * len(obj.groups) * (1 + 2 * cfg.get("steps", 1)):
+                    batch = 64 if cfg.get("method")=="V5" else 32
+                    if cfg["budget"] - cfg["budget"] // 10 < batch * len(obj.groups) * (1 + 2 * cfg.get("steps", 1)):
                         return self.reply("预算不足以完成一轮 SPSA，请提高预算或减少步数", 400)
                 except (TypeError, KeyError, IndexError, ValueError, OverflowError) as exc:
                     return self.reply(str(exc)[:160], 400)

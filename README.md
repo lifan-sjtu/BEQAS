@@ -1,5 +1,13 @@
 # BEQAS
 
+## V5 核心搜索与带噪对照
+
+[成果报告和图表](docs/v5/report.md) · [840 次运行](docs/v5/runs.csv) · [配对分析](docs/v5/effects.csv)
+
+在工作台的资源设置里选择「V5 · 混合演化与 Pareto」。启用 CX、Rz 和硬件连接以搜索连续 ZZ 段。设置耦合、噪声和理想分数容差后求解。候选表可打开编辑副本或下载已选物理脉冲，QASM 仍使用数字等价形式。V5 模拟噪声，未连接真机。
+
+命令行沿用 `python -m experiments.solve_task TASK RESOURCES OUTPUT`。资源 JSON 增加 `"method":"V5"`，可选 `"slack":0.02` 和 `"device":{"mhz":1,"bias":0.02,"p1":0.001,"p2":0.015,"readout":0.01,"coherence":80}`。V5 核心搜索的双路采样与下方独立编辑工具分开。
+
 ## 张量网络精简与数字–模拟编译
 
 运行工作台，打开 [Bell 示例](http://127.0.0.1:8765/tasks?task=demo-bell) 或自己的 M2 / V4 结果。进入「手动编辑」，在画布下方展开「张量网络精简与数字–模拟编译」，设置容差、耦合和偏差，点击「精简并模拟」。更短的线路自动应用到可撤销的副本，原始结果和测量账本保留。可分别下载数字 QASM 与混合序列 JSON。

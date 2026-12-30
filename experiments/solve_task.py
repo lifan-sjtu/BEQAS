@@ -13,7 +13,11 @@ import time
 def execute(task, resources, folder):
     config = configuration(task,resources)
     start = time.perf_counter()
-    obj = SampledObjective(task)
+    if config.get("method") == "V5":
+        from experiments.device import Device
+        obj = Device(task)
+    else:
+        obj = SampledObjective(task)
     final,ledger,trace,events = search(obj,config,*obj.space(config))
     gates = final.circuit
     d,k = count_resources(gates,obj.n)
@@ -30,6 +34,10 @@ def execute(task, resources, folder):
                   groups=[g.basis if obj.kind!="state" else "projection" for g in obj.groups],
                   group_counts=final.counts,counts=final.counts["g0"],qasm="\n".join(lines),
                   seconds=time.perf_counter()-start,engine="V4-QA-SPSA" if config.get("method") == "V4" else "M2-SPSA",**obj.diagnostics(final))
+    if config.get("method") == "V5":
+        result.update(engine="V5 · Pareto", archive=final.archive,
+                      device=obj.hw, pulses=obj.pulses(gates),
+                      analog_trials=obj.analog, mps_trials=obj.trials, removed=obj.removed)
     folder.mkdir(parents=True,exist_ok=False)
     ledger.write_csv(folder/"budget.csv")
     (folder/"design.qasm").write_text(result["qasm"],encoding="utf8")

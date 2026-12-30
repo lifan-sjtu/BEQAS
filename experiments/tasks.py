@@ -77,8 +77,16 @@ def compile_task(task):
 
 
 def configuration(task, resources):
-    require(resources.get("method", "M2") in ("M2", "V4"), "未知搜索方法")
-    require(set(resources)-{"steps","method"}=={"seed","budget","limit","depth","edges","gates","initial"},
+    require(resources.get("method", "M2") in ("M2", "V4", "V5"), "未知搜索方法")
+    if "device" in resources or "slack" in resources:
+        device = resources.get("device", {})
+        bounds = dict(mhz=(.001,1000),bias=(-.5,.5),p1=(0,1),p2=(0,1),
+                      readout=(0,.5),coherence=(.001,1e8))
+        require(resources.get("method")=="V5" and isinstance(device,dict) and
+                all(k in bounds and type(v) in (float,int) and bounds[k][0]<=v<=bounds[k][1]
+                    for k,v in device.items()) and type(resources.get("slack",0)) in (float,int)
+                and 0<=resources.get("slack",0)<=1,"V5 硬件参数或容差无效")
+    require(set(resources)-{"steps","method","device","slack"}=={"seed","budget","limit","depth","edges","gates","initial"},
             "资源配置字段不完整或含额外字段")
     require(all(type(resources[k]) is int for k in ("seed","budget","limit","depth")),"资源数值必须为整数")
     require(isinstance(resources["gates"],list) and isinstance(resources["edges"],list),"门集和连接必须为列表")

@@ -17,7 +17,8 @@ const PURPOSE = {
   screen: "筛选",
   "spsa+": "SPSA +",
   "spsa-": "SPSA −",
-  refine: "M2 复评",
+  refine: "复评",
+  hardware: "带噪搜索",
   final: "最终确认",
 };
 const GATE_HINTS = {
@@ -248,8 +249,17 @@ function fields(t) {
   write("notice", "");
 }
 
+function deviceFields() {
+  const on = $("searchMethod").value === "V5";
+  $("devicePanel").hidden = $("devicePanel").disabled = !on;
+  document.querySelector(".run-note").textContent = on ? "V5 · 理想与带噪采样共用预算，预留 10% 带噪复测" : "本地模拟 · M2 动态分配与 SPSA 参数优化";
+}
+$("searchMethod").onchange = deviceFields;
 function load(t, c = null) {
   $("searchMethod").value = c?.method ?? "M2";
+  deviceFields();
+  for(const el of $("devicePanel").querySelectorAll("input"))
+    el.value = (el.id==="v_slack" ? c?.slack : c?.device?.[el.id.slice(2)]) ?? el.defaultValue;
   const previous = task;
   task = t;
   const n = t.n_qubits;
@@ -582,6 +592,21 @@ function render(d) {
   write("heading", title(t));
   write("meta", (d.engine || "历史版本") + " · Seed " + c.seed);
   startDraft(d);
+  $("pareto").hidden = !d.archive;
+  if (d.archive) {
+    $("pareto").innerHTML = '<h3>Pareto 候选 · 搜索估计</h3><p class="panel-note">首行已冻结。仅首行有独立带噪复测。可将任一候选载入可撤销的编辑副本。</p>'+
+      '<div class="table-scroll"><table class="data-table"><thead><tr><th>线路</th><th>理想</th><th>带噪</th><th>门数</th><th>深度</th><th>双门</th><th>ZZ 段</th><th>耦合 μs</th><th title="门数 + 深度 + 2×双门 + 脉冲数 + 耦合微秒数">成本</th></tr></thead><tbody>'+
+      d.archive.map((r,i)=>'<tr><td><button class="text-button" data-candidate="'+i+'">'+(i?"副本 "+(i+1):"已选")+' ↗</button></td>'+
+        [sign*r.score,sign*r.robust,r.size,r.depth,r.two,r.blocks,r.zz_us,r.cost].map(v=>'<td class="num">'+fmt(v,5)+'</td>').join("")+'</tr>').join("")+
+      '</tbody></table></div><p class="panel-note">可调 ZZ 提案 '+d.analog_trials+' 次 · MPS 检查 '+d.mps_trials+' 次 · 累计删门 '+d.removed+' 个（含未入选候选） · <a id="pulseFile">下载已选脉冲序列</a></p>';
+    downloadLink("pulseFile",JSON.stringify({device:d.device,n:c.n,initial:c.initial,operations:d.pulses},null,2),"v5-pulses.json");
+    $("pareto").onclick = e => {
+      const idx=e.target.closest("[data-candidate]")?.dataset.candidate;
+      if(idx==null) return;
+      phase(4);
+      commitDraft(d.archive[idx].gates.slice());
+    };
+  }
   const resourceBits = [
     d.bits ? "|" + d.bits + "⟩" : null,
     "初态 " + c.initial,
@@ -656,7 +681,7 @@ function render(d) {
   write(
     "legend",
     (d.trace?.length || 0) + " 次选优记录 · " + spsaSteps + " 步 SPSA · "
-    + refineSteps + " 次 M2 复评 · " + starts + " 个初始候选"
+    + refineSteps + " 次复评 · " + starts + " 个初始候选"
   );
 
   let budgetParts;
@@ -664,7 +689,8 @@ function render(d) {
     budgetParts = [
       { label: "初始与筛选", value: (costs.initial || 0) + (costs.screen || 0), color: "#1e1e1b" },
       { label: "SPSA 扰动", value: (costs["spsa+"] || 0) + (costs["spsa-"] || 0), color: "#b83118" },
-      { label: "M2 复评", value: costs.refine || 0, color: "#9b6f1d" },
+      { label: "复评", value: costs.refine || 0, color: "#9b6f1d" },
+      ...(d.archive ? [{label:"带噪搜索",value:costs.hardware||0,color:"#526987"}] : []),
       { label: "最终确认", value: d.final, color: "#4a626d" },
       { label: "未使用", value: Math.max(0, c.budget - d.spent), color: "#cfccc1" },
     ];
@@ -728,7 +754,7 @@ function render(d) {
     if (d.ideal != null) note += " · 离线理想 " + pct(d.ideal);
     note += " · 独立确认 " + d.final.toLocaleString() + " shots";
   }
-  write("answer", note);
+  write("answer", (d.archive?"带噪模拟 · ":"")+note);
 
   const counts = d.group_counts || (d.counts ? { g0: d.counts } : {});
   const countEntries = Object.entries(counts);
@@ -798,12 +824,12 @@ function render(d) {
       for (const event of events) {
         const shots = event.allocation?.[id];
         if (shots == null) continue;
-        const key = event.purpose === "spsa+" || event.purpose === "spsa-"
+        const key = event.purpose === "hardware" ? "hardware" : event.purpose === "spsa+" || event.purpose === "spsa-"
           ? "spsa"
           : (purposes.includes(event.purpose) ? event.purpose : null);
         if (key) {
-          sums[key] += shots;
-          totals[key] += shots;
+          sums[key] = (sums[key]||0)+shots;
+          totals[key] = (totals[key]||0)+shots;
         }
       }
       const final = Object.values(counts[id]).reduce((sum, value) => sum + value, 0);
@@ -818,21 +844,21 @@ function render(d) {
       const tip = "测量组 " + row.id + " · 基组 " + row.base + " · 合计 " + row.total.toLocaleString()
         + " shots · 最终确认 " + row.final.toLocaleString();
       return '<tr data-tip="' + esc(tip) + '"><td>' + esc(row.id) + "</td><td>" + esc(row.base) + "</td>"
-        + [row.sums.initial + row.sums.screen, row.sums.spsa, row.sums.refine, row.sums.final]
+        + [row.sums.initial + row.sums.screen, row.sums.spsa, row.sums.refine, row.sums.hardware||0, row.sums.final]
           .map((value) => '<td class="num">' + (events.length || value ? value.toLocaleString() : "—") + "</td>").join("")
         + '<td class="num">' + row.total.toLocaleString() + "</td></tr>";
     }).join("");
     const totalRow = "<tr><td><strong>合计</strong></td><td>—</td>"
-      + [totals.initial + totals.screen, totals.spsa, totals.refine, totals.final]
+      + [totals.initial + totals.screen, totals.spsa, totals.refine, totals.hardware||0, totals.final]
         .map((value) => '<td class="num"><strong>' + value.toLocaleString() + "</strong></td>").join("")
       + '<td class="num"><strong>'
-      + (totals.initial + totals.screen + totals.spsa + totals.refine + totals.final).toLocaleString()
+      + Object.values(totals).reduce((a,b)=>a+b,0).toLocaleString()
       + "</strong></td></tr>";
     $("groups").innerHTML = '<div class="table-scroll"><table class="data-table"><thead><tr>'
-      + "<th>测量组</th><th>基组</th><th>初始与筛选</th><th>SPSA</th><th>M2 复评</th><th>最终确认</th><th>合计</th>"
+      + "<th>测量组</th><th>基组</th><th>初始与筛选</th><th>SPSA</th><th>复评</th><th>带噪搜索</th><th>最终确认</th><th>合计</th>"
       + "</tr></thead><tbody>" + tableRows + totalRow + "</tbody></table></div>"
       + '<p class="panel-note">'
-      + (groupIds.length === 1
+      + (d.archive ? "V5 对各组均分采样，带噪搜索含扰动评估，最终确认为独立带噪采样。" : groupIds.length === 1
         ? "单组任务只在候选之间动态分配追加 shots；多组任务才会触发按组内样本标准差分配的 M2 阶段。"
         : "M2 复评按组内样本标准差分配追加 shots；区间仍重叠时继续复评，直到候选可区分或用完搜索预算。")
       + "</p>";
@@ -854,8 +880,8 @@ function render(d) {
       const { plus, minus } = spsaPairRows[i];
       const step = plus.spsa_step ?? i + 1;
       const difference = plus.spsa_difference ?? (plus.score - minus.score);
-      const shots = Object.values(plus.allocation || {}).reduce((a, b) => a + b, 0)
-        + Object.values(minus.allocation || {}).reduce((a, b) => a + b, 0);
+      const shots = (d.archive ? 2 : 1) * (Object.values(plus.allocation || {}).reduce((a, b) => a + b, 0)
+        + Object.values(minus.allocation || {}).reduce((a, b) => a + b, 0));
       const rates = plus.spsa_perturbation != null || plus.spsa_gain != null
         ? "c=" + fmt(plus.spsa_perturbation, 4) + " / a=" + fmt(plus.spsa_gain, 4)
         : "—";
@@ -874,7 +900,7 @@ function render(d) {
       + "</tr></thead><tbody>" + rows + "</tbody></table></div>"
       + '<p class="panel-note">最近 ' + recentPairs + " 步"
       + (pairs > recentPairs ? "（共 " + pairs + " 步）" : "")
-      + "，倒序显示。完整逐事件数据可下载结果 JSON。</p>";
+      + "，倒序显示。"+(d.archive?"正负分数为理想采样，差值及开销包含带噪采样。":"")+"完整逐事件数据可下载结果 JSON。</p>";
     write("spsa-count", recentPairs + " / " + pairs + " 步");
     spsaToggle.hidden = pairs <= 18;
     spsaToggle.textContent = showAllSpsa ? "收起" : "显示全部";
@@ -895,7 +921,8 @@ function render(d) {
       "spsa+": ["SPSA +", "stage-spsa"],
       "spsa-": ["SPSA −", "stage-spsa"],
       screen: ["筛选", "stage-search"],
-      refine: ["M2 复评", "stage-refine"],
+      refine: ["复评", "stage-refine"],
+      hardware: ["带噪搜索", "stage-search"],
       final: ["最终确认", "stage-final"],
     };
     const decision = { eliminated: "淘汰", ranking: "保留" };
@@ -1168,6 +1195,10 @@ $("form").addEventListener("submit", async (event) => {
     edges: currentEdges(),
   };
   for (const key of ["depth", "limit", "seed", "steps", "budget"]) resources[key] = num(key);
+  if(resources.method==="V5") {
+    resources.device=Object.fromEntries(["mhz","bias","p1","p2","readout","coherence"].map(k=>[k,num("v_"+k)]));
+    resources.slack=num("v_slack");
+  }
   lockFlow(true);
   $("progress").hidden = false;
   write("status", "本地独立求解中，不调用 Agent。");
