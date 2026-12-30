@@ -662,6 +662,11 @@ body:has(.expanded.circuit-section) { overflow: hidden; }
 #editGate { margin-top:16px; }
 #editGate input { width:155px; }
 #compare { overflow:auto; }
+.circuit-section:not(.editing) #hybrid { display:none; }
+#hybrid { padding:12px 0; font-size:14px; line-height:1.65; }
+#hybrid summary { cursor:pointer; font-weight:600; }
+.hybrid-fields { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.hybrid-fields input { width:86px; padding:5px; border:1px solid var(--line); }
 #compare table { width:100%; border-collapse:collapse; text-align:right; font:14px var(--font-mono); }
 #compare th,#compare td { padding:6px; border-bottom:1px solid var(--line); white-space:nowrap; }
 #compare th:first-child { text-align:left; }

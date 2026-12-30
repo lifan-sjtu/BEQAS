@@ -182,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlsplit(self.path).path
         if (path not in ("/design", "/states", "/analyze", "/graph", "/graph-analyze",
-                         "/tasks", "/model", "/validate", "/preview")
+                         "/tasks", "/model", "/validate", "/preview", "/compile")
                 or self.headers.get("Origin") != "http://" + self.authority()
                 or self.headers.get("Host") != self.authority()
                 or self.headers.get_content_type() != "application/json"):
@@ -191,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply("已有搜索正在运行", 409)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if path in ("/tasks", "/validate", "/preview"):
+            if path in ("/tasks", "/validate", "/preview", "/compile"):
                 from experiments.tasks import configuration
                 from experiments.objectives import SampledObjective
                 if not 0 < size <= 65536:
@@ -199,6 +199,9 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     body = json.loads(self.rfile.read(size))
                     obj = SampledObjective(body["task"])
+                    if path == "/compile":
+                        from experiments.hybrid import compile_design
+                        return self.reply(compile_design(obj, body))
                     if path == "/preview":
                         from experiments.preview import evaluate
                         return self.reply(evaluate(obj, body))

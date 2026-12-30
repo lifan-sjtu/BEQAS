@@ -28,7 +28,7 @@
 </header>
 
 <main id="main" class="page">
-  <h1 hidden>量子线路工作台</h1>
+  <h1 id="page-title" hidden>量子线路工作台</h1>
   <nav id="stepsNav" aria-label="设计流程">
     <button data-step="1">题目分析</button><button data-step="2" disabled>资源限制</button>
     <button data-step="3" disabled>求解结果</button><button data-step="4" disabled>手动编辑</button>
@@ -101,7 +101,7 @@
               <option>环形 · 双向</option>
               <option>全连接</option>
               <option>无连接</option>
-              <option disabled>自定义</option>
+              <option disabled value="">自定义</option>
             </select>
           </label>
           <details class="matrix-details">
@@ -162,6 +162,18 @@
         </div>
         <div id="circuit" tabindex="0" aria-label="线路画布，方向键平移，加减缩放，0 复位" class="circuit-view"></div>
         <div id="compare" aria-live="polite"></div><p id="resources" class="resource-line"></p>
+        <details id="hybrid">
+          <summary>张量网络精简与数字–模拟编译</summary>
+          <p>按当前初态精简副本。容差同时限制输出态失真和任务指标绝对变化。ZZ 模型假设可独立开关耦合，局部门理想，参数为模拟示例。</p>
+          <div class="hybrid-fields">
+            <label>容差 <input id="tol" type="number" min="0" max="0.01" step="any" value="0"></label>
+            <label>耦合 MHz <input id="mhz" type="number" min="0.001" max="1000" step="any" value="1"></label>
+            <label>耦合偏差 % <input id="bias" type="number" min="-50" max="50" step="any" value="2"></label>
+            <button id="compile" class="button">精简并模拟</button>
+            <a id="schedule" hidden>下载混合序列 ↓</a>
+          </div>
+          <p id="hybridResult" role="status"></p>
+        </details>
 
       </section>
 

@@ -1402,6 +1402,7 @@ function startDraft(record) {
 }
 
 function displayDraft() {
+  clearHybrid();
   pendingGate = null;
   const c = original.config;
   $("circuit-section").classList.toggle("editing", editing);
@@ -1436,6 +1437,40 @@ function displayDraft() {
   }).catch(e=>{ if(ticket === serial) write("compare","模拟失败 · "+e.message); });
 }
 $("mode").onclick = () => phase(editing ? 3 : 4);
+function clearHybrid() {
+  $("schedule").hidden = true;
+  write("hybridResult", "");
+}
+$("hybrid").oninput = clearHybrid;
+$("compile").onclick = async () => {
+  const ticket = serial, c = original.config;
+  const fields = ["tol","mhz","bias"].map(id => $(id));
+  if (fields.some(el => !el.value || !el.reportValidity())) return write("hybridResult","请检查三个参数。");
+  const [tolerance,mhz,bias] = fields.map(el=>el.valueAsNumber);
+  const resources = Object.fromEntries(["initial","budget","steps","seed","depth","limit","edges","gates","method"].map(k=>[k,c[k]]));
+  clearHybrid();
+  $("compile").disabled = true;
+  fields.forEach(el=>el.disabled=true);
+  write("hybridResult","正在收缩张量网络并校验输出…");
+  try {
+    await previewQueue;
+    if(ticket !== serial) return;
+    const r = await api("/compile",{task:c.task,resources,gates:draft,tolerance,mhz,bias:bias/100});
+    if(ticket !== serial) return;
+    if(r.after.size < r.before.size && !commitDraft(r.gates)) return;
+    downloadLink("schedule",JSON.stringify(r,null,2),"digital-analog.json");
+    $("schedule").hidden=false;
+    const blocks = r.operations.filter(op=>op[0]==="zz").length;
+    write("hybridResult", "门数 "+r.before.size+" → "+r.after.size+" · 深度 "+r.before.depth+" → "+r.after.depth+
+      " · MPS 峰值键维 "+r.peak_bond+" · ZZ 段 "+blocks+" · 累计耦合 "+fmt(r.zz_us,5)+" μs。相对精简前输出的保真度，理想 "+
+      fmt(r.ideal,8)+"，带偏差 "+fmt(r.biased,8)+(blocks?"。":"。无纠缠门，无需 ZZ 演化。"));
+  } catch(e) {
+    if(ticket===serial) write("hybridResult",e.message);
+  } finally {
+    $("compile").disabled=false;
+    fields.forEach(el=>el.disabled=false);
+  }
+};
 $("undo").onclick = () => { draft = undoStack.pop(); displayDraft(); };
 $("resetDraft").onclick = () => commitDraft(original.gates.slice());
 function commitDraft(next) {
