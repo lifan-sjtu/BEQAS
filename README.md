@@ -1,5 +1,13 @@
 # BEQAS
 
+## V5.1 自适应搜索与硬件校准
+
+[成果报告](docs/v51/report.md) · [2,430 次运行](docs/v51/runs.csv) · [校准摘录](experiments/guadalupe.json) · [配对区间](docs/v51/effects.csv)
+
+在工作台选择 V5，再选择「V5.1 · 按目标自适应」和「IBM Guadalupe · 2021-04-20」，拓扑使用双向线形。命令行资源中设置 `"method":"V5","adaptive":true,"profile":"guadalupe"`。省略 adaptive 和 profile 可复现原 V5 手动模式。校准模式使用历史快照的 SX、CX、T2 和读出数据，连续 ZZ 误差使用代理值，耦合和偏差仍由用户指定。
+
+V5.1 在两类最大割上采用数字提案和短批次，在链态上保留混合演化。带噪绝对得分超过 V4，但相对理想输出的损失也更大。详细假设、负结果和复现命令见报告。
+
 ## V5 核心搜索与带噪对照
 
 [成果报告和图表](docs/v5/report.md) · [840 次运行](docs/v5/runs.csv) · [配对分析](docs/v5/effects.csv)

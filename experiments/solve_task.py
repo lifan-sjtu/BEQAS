@@ -35,7 +35,10 @@ def execute(task, resources, folder):
                   group_counts=final.counts,counts=final.counts["g0"],qasm="\n".join(lines),
                   seconds=time.perf_counter()-start,engine="V4-QA-SPSA" if config.get("method") == "V4" else "M2-SPSA",**obj.diagnostics(final))
     if config.get("method") == "V5":
-        result.update(engine="V5 · Pareto", archive=final.archive,
+        from experiments.device import CAL
+        result.update(engine="V5.1 · 自适应" if obj.adaptive else "V5 · Pareto", archive=final.archive,
+                      route=obj.route, local_trials=obj.local, phase_only=obj.invisible,
+                      calibration=CAL if obj.calibrated else None,
                       device=obj.hw, pulses=obj.pulses(gates),
                       analog_trials=obj.analog, mps_trials=obj.trials, removed=obj.removed)
     folder.mkdir(parents=True,exist_ok=False)

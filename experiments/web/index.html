@@ -91,6 +91,9 @@
           </div>
           <fieldset id="devicePanel" hidden disabled>
             <legend>V5 · 模拟硬件</legend>
+            <label class="field">候选策略<select id="vPolicy"><option value="adaptive">V5.1 · 按目标自适应</option><option value="original">V5 · 固定混合比例</option></select></label>
+            <label class="field">误差来源<select id="vProfile"><option value="manual">手动设置</option><option value="guadalupe">IBM Guadalupe · 2021-04-20</option></select></label>
+            <p id="calNote" class="field-help" hidden>请使用线形拓扑。映射依次为 0、1、2、3、5、8、11、14。单门、ZZ 误差用 SX、CX 校准近似，读出和 T2 按比特取值。耦合与偏差仍为假设，未连接真机。</p>
             <p class="field-help">选择 CX、Rz 和有效连边以搜索可调 ZZ。每段按 CX–Rz–CX 计入逻辑限制。下方误差均填小数，0.01 表示 1%。</p>
             <div class="field-grid">
               <label class="field">ZZ 耦合 MHz<input id="v_mhz" type="number" required step="any" min="0.001" max="1000" value="1"></label>

@@ -252,11 +252,21 @@ function fields(t) {
 function deviceFields() {
   const on = $("searchMethod").value === "V5";
   $("devicePanel").hidden = $("devicePanel").disabled = !on;
+  const calibrated = $("vProfile").value === "guadalupe";
+  $("calNote").hidden = !calibrated;
+  for(const k of ["p1","p2","readout","coherence"]) {
+    const field = $("v_"+k);
+    field.disabled = calibrated;
+    field.closest("label").hidden = calibrated;
+  }
   document.querySelector(".run-note").textContent = on ? "V5 · 理想与带噪采样共用预算，预留 10% 带噪复测" : "本地模拟 · M2 动态分配与 SPSA 参数优化";
 }
 $("searchMethod").onchange = deviceFields;
+$("vProfile").onchange = deviceFields;
 function load(t, c = null) {
   $("searchMethod").value = c?.method ?? "M2";
+  $("vPolicy").value = c?.method==="V5" && !c.adaptive ? "original" : "adaptive";
+  $("vProfile").value = c?.profile ?? "manual";
   deviceFields();
   for(const el of $("devicePanel").querySelectorAll("input"))
     el.value = (el.id==="v_slack" ? c?.slack : c?.device?.[el.id.slice(2)]) ?? el.defaultValue;
@@ -599,7 +609,13 @@ function render(d) {
       d.archive.map((r,i)=>'<tr><td><button class="text-button" data-candidate="'+i+'">'+(i?"副本 "+(i+1):"已选")+' ↗</button></td>'+
         [sign*r.score,sign*r.robust,r.size,r.depth,r.two,r.blocks,r.zz_us,r.cost].map(v=>'<td class="num">'+fmt(v,5)+'</td>').join("")+'</tr>').join("")+
       '</tbody></table></div><p class="panel-note">可调 ZZ 提案 '+d.analog_trials+' 次 · MPS 检查 '+d.mps_trials+' 次 · 累计删门 '+d.removed+' 个（含未入选候选） · <a id="pulseFile">下载已选脉冲序列</a></p>';
-    downloadLink("pulseFile",JSON.stringify({device:d.device,n:c.n,initial:c.initial,operations:d.pulses},null,2),"v5-pulses.json");
+    if(d.route) {
+      const info=document.createElement("p");
+      info.className="panel-note";
+      info.textContent=(d.route==="digital"?"数字门优先":"混合演化")+" · 离散提案 "+d.local_trials+" 次 · 仅相位提案 "+d.phase_only+" 次 · "+(d.calibration?"Guadalupe 历史校准模拟":"手动噪声参数");
+      $("pareto").prepend(info);
+    }
+    downloadLink("pulseFile",JSON.stringify({device:d.device,calibration:d.calibration,n:c.n,initial:c.initial,operations:d.pulses},null,2),"v5-pulses.json");
     $("pareto").onclick = e => {
       const idx=e.target.closest("[data-candidate]")?.dataset.candidate;
       if(idx==null) return;
@@ -1196,7 +1212,9 @@ $("form").addEventListener("submit", async (event) => {
   };
   for (const key of ["depth", "limit", "seed", "steps", "budget"]) resources[key] = num(key);
   if(resources.method==="V5") {
-    resources.device=Object.fromEntries(["mhz","bias","p1","p2","readout","coherence"].map(k=>[k,num("v_"+k)]));
+    resources.adaptive=$("vPolicy").value==="adaptive";
+    resources.profile=$("vProfile").value;
+    resources.device=Object.fromEntries(["mhz","bias","p1","p2","readout","coherence"].filter(k=>!$("v_"+k).disabled).map(k=>[k,num("v_"+k)]));
     resources.slack=num("v_slack");
   }
   lockFlow(true);

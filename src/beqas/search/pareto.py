@@ -25,7 +25,8 @@ def run(obj, cfg, starts, mutate):
     ledger = BudgetLedger(cfg["budget"], cfg["budget"]//10)
     events, trace, pool = [], [], []
     steps = cfg.get("steps", 1)
-    batch = 32*len(obj.groups)
+    small = obj.adaptive and obj.diagonal and obj.mode!="large"
+    batch = (16 if small else 32)*len(obj.groups)
     mode = cfg.get("ablation", "full")
     scale = sum(g.bound for g in obj.groups) if obj.kind.endswith(("ising","hamiltonian")) else 1
     slack = cfg.get("slack", .02)*scale
@@ -84,7 +85,7 @@ def run(obj, cfg, starts, mutate):
         parent = pool[int(rng.integers(min(4,len(pool))))]["gates"]
         child = obj.propose(parent, mutate, rng)
         indices = [i for i,g in enumerate(child) if g[0].startswith("r")]
-        if indices:
+        if indices and not obj.discrete:
             theta = np.array([child[i][2] for i in indices],float)
             def bind(values):
                 result = list(child)

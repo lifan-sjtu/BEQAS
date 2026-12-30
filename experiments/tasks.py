@@ -86,10 +86,15 @@ def configuration(task, resources):
                 all(k in bounds and type(v) in (float,int) and bounds[k][0]<=v<=bounds[k][1]
                     for k,v in device.items()) and type(resources.get("slack",0)) in (float,int)
                 and 0<=resources.get("slack",0)<=1,"V5 硬件参数或容差无效")
-    require(set(resources)-{"steps","method","device","slack"}=={"seed","budget","limit","depth","edges","gates","initial"},
+    if "adaptive" in resources or "profile" in resources:
+        require(resources.get("method")=="V5" and type(resources.get("adaptive",False)) is bool
+                and resources.get("profile","manual") in ("manual","guadalupe"),"V5 策略或校准配置无效")
+    require(set(resources)-{"steps","method","device","slack","profile","adaptive"}=={"seed","budget","limit","depth","edges","gates","initial"},
             "资源配置字段不完整或含额外字段")
     require(all(type(resources[k]) is int for k in ("seed","budget","limit","depth")),"资源数值必须为整数")
     require(isinstance(resources["gates"],list) and isinstance(resources["edges"],list),"门集和连接必须为列表")
+    if resources.get("profile")=="guadalupe":
+        require(all(abs(a-b)==1 for a,b in resources["edges"]),"Guadalupe 校准仅支持相邻线形连接")
     n = task["n_qubits"]
     require(type(resources.get("steps",1)) is int and 1<=resources.get("steps",1)<=3 and
             500<=resources["budget"]<=100000 and 0<=resources["seed"]<=999999 and
