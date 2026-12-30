@@ -9,7 +9,7 @@ import numpy as np
 from beqas.backends import DeepQuantumBackend
 from beqas.budget import BudgetLedger
 from beqas.circuits import Candidate
-from beqas.evolution import fixed_ansatz, initialize_population, mutate, random_genome, select_diverse
+from beqas.evolution import crossover, fixed_ansatz, initialize_population, mutate, random_genome, select_diverse
 from beqas.quantum import (
     EnergyEstimate,
     Evaluator,
@@ -164,6 +164,52 @@ def run_search(
                 stage="random-search",
             )
             operation = "random_structure"
+        elif method == "C1":
+            # Only candidates that have already passed through SPSA can act as
+            # crossover parents. Early in the run, or when no legal mixed child
+            # can be formed, keep the search moving with the M2 mutation path.
+            polished = [item for item in population if item.optimization_steps > 0]
+            parent_pairs = [
+                (first, second)
+                for first_index, first in enumerate(polished)
+                for second in polished[first_index + 1 :]
+                if first.genome.canonical_hash() != second.genome.canonical_hash()
+            ]
+            if parent_pairs:
+                parent, second_parent = parent_pairs[int(rng.integers(len(parent_pairs)))]
+                if rng.random() < 0.5:
+                    parent, second_parent = second_parent, parent
+                try:
+                    candidate = crossover(
+                        parent,
+                        second_parent,
+                        rng,
+                        max_depth=max_depth,
+                        max_cnot=max_cnot,
+                        space=space,
+                    )
+                    operation = "gate_prefix_suffix_crossover"
+                except RuntimeError:
+                    candidate = mutate(
+                        parent,
+                        rng,
+                        max_depth=max_depth,
+                        max_cnot=max_cnot,
+                        space=space,
+                        inherit_parameters=True,
+                    )
+                    operation = f"mutation_fallback:{candidate.metadata.get('mutation', 'mutation')}"
+            else:
+                parent = population[int(rng.integers(len(population)))]
+                candidate = mutate(
+                    parent,
+                    rng,
+                    max_depth=max_depth,
+                    max_cnot=max_cnot,
+                    space=space,
+                    inherit_parameters=True,
+                )
+                operation = f"mutation_warmup:{candidate.metadata.get('mutation', 'mutation')}"
         else:
             parent = population[int(rng.integers(len(population)))]
             candidate = mutate(
@@ -201,6 +247,7 @@ def run_search(
                 "iteration": iteration,
                 "candidate_id": candidate.candidate_id,
                 "parent_id": candidate.parent_id,
+                "secondary_parent_id": candidate.metadata.get("secondary_parent_id"),
                 "operation": operation,
                 "energy": estimate.energy,
                 "lower": estimate.lower,
@@ -218,7 +265,7 @@ def run_search(
 
         eliminated = False
         decision = "uniform_point_ranking"
-        if method in {"M1", "M2", "A1"} and records:
+        if method in {"M1", "M2", "A1", "C1"} and records:
             incumbent, incumbent_estimate = min(records.values(), key=lambda item: item[1].energy)
             if estimate.lower > incumbent_estimate.upper:
                 eliminated = True
@@ -237,13 +284,13 @@ def run_search(
                         groups,
                         per_candidate_total,
                         stats=estimate.stats,
-                        variance_aware=method in {"M2", "A1"},
+                        variance_aware=method in {"M2", "A1", "C1"},
                     )
                     incumbent_allocation = allocate_shots(
                         groups,
                         per_candidate_total,
                         stats=incumbent_estimate.stats,
-                        variance_aware=method in {"M2", "A1"},
+                        variance_aware=method in {"M2", "A1", "C1"},
                     )
                     estimate = evaluator.evaluate(
                         candidate,
@@ -269,7 +316,7 @@ def run_search(
                             "round": round_index,
                             "candidate_id": candidate.candidate_id,
                             "incumbent_id": incumbent.candidate_id,
-                            "variance_aware": method in {"M2", "A1"},
+                            "variance_aware": method in {"M2", "A1", "C1"},
                             "candidate_allocation": child_allocation,
                             "incumbent_allocation": incumbent_allocation,
                             "candidate_interval": [estimate.lower, estimate.upper],

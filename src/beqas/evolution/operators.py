@@ -180,6 +180,72 @@ def mutate(
     raise RuntimeError("could not produce a legal mutation after 64 attempts")
 
 
+def crossover(
+    parent_a: Candidate,
+    parent_b: Candidate,
+    rng: np.random.Generator,
+    *,
+    max_depth: int,
+    max_cnot: int,
+    space=None,
+    max_attempts: int = 64,
+) -> Candidate:
+    """Combine a prefix of one circuit with a suffix of another.
+
+    Cuts are made in the serialized gate order. The child keeps the inherited
+    gates and their rotation values; SPSA is expected to re-optimize it after
+    this function returns. Invalid, unchanged, or single-parent children are
+    rejected and another pair of cuts is tried.
+    """
+    if parent_a.genome.n_qubits != parent_b.genome.n_qubits:
+        raise ValueError("parents must have the same number of qubits")
+    if not parent_a.genome.gates or not parent_b.genome.gates:
+        raise ValueError("both parents must contain at least one gate")
+
+    gates_a = parent_a.genome.gates
+    gates_b = parent_b.genome.gates
+    for _ in range(max_attempts):
+        cut_a = int(rng.integers(1, len(gates_a) + 1))
+        cut_b = int(rng.integers(0, len(gates_b)))
+        combined = list(gates_a[:cut_a]) + list(gates_b[cut_b:])
+
+        # Parent lineages can share gate IDs. IDs identify parameters during
+        # SPSA, so keep the first occurrence and give later copies fresh IDs.
+        seen_ids: set[str] = set()
+        unique_gates: list[GateSpec] = []
+        for gate in combined:
+            if gate.gate_id in seen_ids:
+                gate = replace(gate, gate_id=new_id("g"))
+            seen_ids.add(gate.gate_id)
+            unique_gates.append(gate)
+        genome = Genome(parent_a.genome.n_qubits, tuple(unique_gates))
+
+        try:
+            genome.validate(
+                max_depth=max_depth,
+                max_cnot=max_cnot,
+                adjacent_only=not space,
+            )
+        except ValidationError:
+            continue
+        structure = genome.canonical_hash()
+        if structure in {parent_a.genome.canonical_hash(), parent_b.genome.canonical_hash()}:
+            continue
+
+        child = parent_a.child(
+            genome,
+            stage="crossed",
+            metadata={
+                "operator": "gate_prefix_suffix_crossover",
+                "secondary_parent_id": parent_b.candidate_id,
+                "cut_a": cut_a,
+                "cut_b": cut_b,
+            },
+        )
+        return child
+    raise RuntimeError(f"could not produce a legal mixed crossover child after {max_attempts} attempts")
+
+
 def select_diverse(
     scored: Sequence[tuple[Candidate, float]],
     size: int,

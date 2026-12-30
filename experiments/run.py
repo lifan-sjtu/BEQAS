@@ -57,7 +57,7 @@ def main(defer=False) -> None:
     parser = argparse.ArgumentParser(description="Run a budget-aware QAS experiment")
     parser.add_argument("--config", required=True)
     parser.add_argument("--seed", type=int, required=True)
-    parser.add_argument("--method", choices=["B0", "B1", "B2", "M1", "M2", "A1"])
+    parser.add_argument("--method", choices=["B0", "B1", "B2", "M1", "M2", "A1", "C1"])
     parser.add_argument("--budget", type=int)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -106,6 +106,22 @@ def main(defer=False) -> None:
         "cnot_count": result.selected.genome.cnot_count,
         "parameter_count": result.selected.genome.parameter_count,
         "candidates_evaluated": result.candidates_evaluated,
+        "crossover_children": sum(
+            event.get("type") == "candidate_evaluated"
+            and event.get("stage") == "screen"
+            and event.get("operation") == "gate_prefix_suffix_crossover"
+            for event in captured
+        ),
+        "mutation_warmup_children": sum(
+            event.get("type") == "candidate_evaluated"
+            and str(event.get("operation", "")).startswith("mutation_warmup:")
+            for event in captured
+        ),
+        "mutation_fallback_children": sum(
+            event.get("type") == "candidate_evaluated"
+            and str(event.get("operation", "")).startswith("mutation_fallback:")
+            for event in captured
+        ),
         "termination_reason": result.termination_reason,
         "selected_candidate_id": result.selected.candidate_id,
         "offline_status": "pending",

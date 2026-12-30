@@ -7,7 +7,7 @@ from typing import Any
 import yaml
 
 
-SUPPORTED_METHODS = {"B0", "B1", "B2", "M1", "M2", "A1"}
+SUPPORTED_METHODS = {"B0", "B1", "B2", "M1", "M2", "A1", "C1"}
 
 
 def load_config(path: str | Path) -> dict[str, Any]:

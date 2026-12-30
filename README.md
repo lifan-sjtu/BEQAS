@@ -62,20 +62,23 @@ conda run -n deqas python -m experiments.run --config configs/smoke2.yaml --seed
 conda run -n deqas python -m experiments.run --config configs/ising4.yaml --seed 42
 ```
 
-对照/消融可通过 `--method B0|B1|B2|M1|M2|A1` 切换。每次运行在 `results/` 下保存：解析后的配置、逐事件日志、预算账本、冻结线路 QASM/JSON、有限 shots 与离线精确指标、收敛图和依赖版本。
+对照/消融可通过 `--method B0|B1|B2|M1|M2|A1|C1` 切换。C1 在两条 SPSA 精修过的不同结构候选间做门序前缀/后缀交叉，然后沿用 M2 的 SPSA 和 shots 评价；早期候选不足时回退到单亲变异。每次运行在 `results/` 下保存：解析后的配置、逐事件日志、预算账本、冻结线路 QASM/JSON、有限 shots 与离线精确指标、收敛图和依赖版本。
 
 批量公平对照：
 
 ```powershell
-conda run -n deqas python -m experiments.batch --config configs/ising4.yaml --methods B0 B1 B2 M1 M2 A1 --seeds 0 1 2
+conda run -n deqas python -m experiments.batch --config configs/ising4.yaml --methods B0 B1 B2 M1 M2 A1 C1 --seeds 0 1 2
 conda run -n deqas python -m experiments.summarize --root results
 ```
+
+C1 与 M2 的配对实验、离线误差和资源比较步骤见 [C1 交叉实验流程](docs/crossover-experiment.md)。
 
 ## 已实现范围
 
 - P0：变长线路编码、合法性/深度/CNOT 约束、DeepQuantum 有限 shots 后端、QWC 分组、组内协方差统计、统一幂等预算账本、缓存隔离与独立精确诊断。
 - P1：固定 Ansatz VQE（B0）、随机结构搜索（B1）、均匀预算演化（B2）、SPSA 与稳定 gate ID 参数继承。
 - P2：不确定性感知追加测量（M1）、组间方差分配（M2）、关闭继承消融（A1）。
+- P3：C1 SPSA 精修候选门块交叉（M2 的配对消融）；它不更改工作台 `/tasks` 当前的统一求解器。
 - 统一求解器：同一 `Objective` 接口支持 Hamiltonian、目标量子态和目标概率分布；M2 动态预算与 SPSA 参数优化直接集成在 `experiments.solve_task`，无需模型 Agent。
 - 工作台：`python -m experiments.studio` 提供任务配置、线路/图可视化、冻结后独立诊断、预算账本、搜索曲线和运行历史。界面采用实验记录风格，支持悬浮提示、点击跳转、门/节点/事件/SPSA 详情、`?task=` 深链、记录过滤和复制；界面设计参考见 `skills/ui/`。
 - 工程交付：统一 CLI、JSONL/CSV/QASM/图表输出、核心测试、配置与参考仓库审计。
